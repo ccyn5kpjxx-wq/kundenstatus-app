@@ -3,7 +3,12 @@ import re
 import unicodedata
 
 
-LISTINGS = {"kona": "Hyundai KONA N Line X", "i10": "Hyundai i10", "doblo-xl": "Fiat Doblò XL"}
+LISTINGS = {
+    "kona": "Hyundai KONA N Line X",
+    "i10": "Hyundai i10",
+    "doblo-xl": "Fiat Doblò XL",
+    "ducato": "Fiat Ducato Kastenwagen",
+}
 REQUIRED_MODELS = {"kona", "i10"}
 
 
@@ -20,3 +25,11 @@ def is_doblo_xl(name):
         return False
     normalized = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().casefold()
     return bool(re.search(r"\bfiat doblo\b.*\b(?:xl|maxi)\b", normalized))
+
+
+def matches_listing_model(slug, name):
+    if slug == "doblo-xl":
+        return is_doblo_xl(name)
+    if slug == "ducato":
+        return isinstance(name, str) and bool(re.search(r"\bfiat\s+ducato\b", name, re.IGNORECASE))
+    return True
