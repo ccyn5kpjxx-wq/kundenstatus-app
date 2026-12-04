@@ -182,6 +182,13 @@ class DatedVehicleReleaseTests(unittest.TestCase):
         self.assertIn("gültiges Datum", response.text)
         self.assertEqual(self.stored(), original)
 
+    def test_customer_contract_omits_incoming_stock_plate(self):
+        vehicle = dict(self.stored(), bezeichnung="Fiat Ducato Kastenwagen", kennzeichen="IN-ZULAUF-DUCATO")
+        contract = portal.mietvertrag_kontext({"id": 42}, vehicle)
+        self.assertEqual(contract["kennzeichen"], "—")
+        self.assertEqual(contract["fahrzeug_bezeichnung"], vehicle["bezeichnung"])
+        self.assertNotIn("ZULAUF", portal.mietvertrag_pdf_filename({"id": 42}, vehicle))
+
     def test_public_ducato_card_and_fleet_have_labelled_photo_price_and_date(self):
         self.update(bezeichnung="Fiat Ducato", tagessatz="69")
         row = next(f for f in portal.mietwagen_public_fahrzeuge() if f["id"] == self.vid)

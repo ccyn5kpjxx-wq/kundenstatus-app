@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 from .gateway import StripeTestGateway
 from mos_public_contract import LESSOR_ADDRESS, LESSOR_NAME, valid_lessor_contact
 
-from .fleet import is_doblo_xl, valid_booking_fleet
+from .fleet import matches_listing_model, valid_booking_fleet
 CANCELLATION_POLICY_48H_10_PERCENT='free_48h_then_10pct_rent'
 BERLIN=ZoneInfo('Europe/Berlin')
 
@@ -36,7 +36,7 @@ def launch_errors(cfg):
     errors=[]
     fleet = cfg.get('fleet', {})
     if not valid_booking_fleet(fleet):
-        errors.append('KONA, i10 und der optional freigegebene Doblò XL benötigen eindeutige Bestandsfahrzeuge.')
+        errors.append('KONA, i10 und alle zusätzlich freigegebenen Fahrzeuge benötigen eindeutige Bestandsfahrzeuge.')
     launch=cfg.get('launch',{})
     for name in ('business_review','legal_review','finance_review','privacy_review','sandbox_acceptance',
                  'postgres_acceptance','contract_delivery_acceptance','checkout_button_acceptance',
@@ -83,7 +83,7 @@ def launch_errors(cfg):
         if not (record.get('verified') is True and record.get('use')=='paid_self_drive'
                 and record.get('evidence') and record.get('vehicle_id')==listing.get('id')):
             errors.append('Belegter Selbstfahrervermietungsschutz fehlt: '+slug)
-        if not listing.get('expected_name') or (slug == 'doblo-xl' and not is_doblo_xl(listing['expected_name'])):
+        if not listing.get('expected_name') or not matches_listing_model(slug, listing['expected_name']):
             errors.append('Geprüfte Fahrzeugidentität fehlt: '+slug)
     if cfg.get('deposit_method')!='card_authorization_at_booking':
         errors.append('Online-Kartenautorisierung ohne Kautionseinzug ist nicht konfiguriert.')

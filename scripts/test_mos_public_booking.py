@@ -712,6 +712,44 @@ class PublicTests(unittest.TestCase):
             db.commit()
             db.close()
 
+    def test_ducato_release_price_payments_and_calendar(self):
+        booking = '/mietwagen-test/'
+        fields = {'vehicle': 'ducato', 'start': self.cfg['slots'][1], 'end': self.cfg['slots'][4]}
+        self.assertEqual(self.client.get(booking, query_string={'vehicle': 'ducato'}).status_code, 409)
+        db = portal.get_db()
+        stamp = portal.now_str()
+        vid = db.execute('INSERT INTO mietfahrzeuge (kennzeichen,bezeichnung,verfuegbar_ab,erstellt_am,geaendert_am) '
+                         'VALUES (?,?,?,?,?)', ('IN-ZULAUF-DUCATO','Fiat Ducato Kastenwagen Automatik',
+                         fields['start'][:10],stamp,stamp)).lastrowid
+        db.commit()
+        try:
+            with patch.dict(self.cfg['fleet'], {'ducato': {'id': vid, 'daily_cents': 6900}}):
+                early = dict(fields, start=self.cfg['slots'][0])
+                self.assertEqual(self.client.get(booking+'availability', query_string=early).json['reason'], 'not_released')
+                self.assertEqual(self.post(booking+'quote', early).status_code, 409)
+                self.assertTrue(self.client.get(booking+'availability', query_string=fields).json['available'])
+                for method in ('onsite', 'online'):
+                    response = self.post(booking+'quote', dict(fields, payment_method=method))
+                    self.assertEqual(response.status_code, 200)
+                    for expected in ('mietwagen/ducato-hersteller.jpg','207,00','450 km','wird vor Übergabe mitgeteilt'):
+                        self.assertIn(expected, response.text)
+                    self.assertNotIn('IN-ZULAUF', response.text)
+                db.execute('UPDATE mietfahrzeuge SET kennzeichen=? WHERE id=?', ('TEST-DU 10', vid))
+                db.commit()
+                token, quoted = self.quote('ducato', start_index=1, end_index=4)
+                self.assertIn('TEST-DU 10', quoted.text)
+                db.execute('INSERT INTO mietvorgaenge (mietfahrzeug_id,start_datum,end_datum,erstellt_am,geaendert_am) '
+                           'VALUES (?,?,?,?,?)', (vid,fields['start'][:10],fields['end'][:10],stamp,stamp))
+                db.commit()
+                self.assertEqual(self.client.get(booking+'availability', query_string=fields).json['reason'], 'occupied')
+                self.assertEqual(self.checkout(token).status_code, 409)
+                self.quote('i10')
+        finally:
+            db.execute('DELETE FROM mietvorgaenge WHERE mietfahrzeug_id=?', (vid,))
+            db.execute('DELETE FROM mietfahrzeuge WHERE id=?', (vid,))
+            db.commit()
+            db.close()
+
     def test_future_vehicle_release_is_explained_by_availability_and_quote(self):
         vehicle_id = self.cfg['fleet']['kona']['id']
         fields = {'vehicle': 'kona', 'start': self.cfg['slots'][0], 'end': self.cfg['slots'][3]}

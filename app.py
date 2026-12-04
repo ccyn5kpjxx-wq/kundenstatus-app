@@ -67,6 +67,7 @@ from lexware_zahlungsuebersicht import (
     monatsstand_aus_bericht as lexware_euer_bericht_lesen,
 )
 from mos_company_identity import LEGAL_NAME as WORKSHOP_LEGAL_NAME
+from mos_booking.fleet import public_vehicle_identifier
 import mietwagen_checkout
 import mietkalender_sperren
 import workshop_booking_whatsapp
@@ -42859,6 +42860,7 @@ def mietvertrag_kosten(vorgang, fahrzeug, werte=None):
 
 def mietvertrag_kontext(vorgang, fahrzeug, auftrag=None):
     werte = mietvertrag_felder_werte(vorgang, fahrzeug)
+    kennzeichen = public_vehicle_identifier((fahrzeug or {}).get("kennzeichen"))
     tagessatz = werte.get("mietpreis_tag") or tagessatz_label((fahrzeug or {}).get("tagessatz")).replace(" €", "") or "—"
     kontext = {
         "vermieter_name": MIETVERTRAG_VERMIETER_NAME,
@@ -42867,9 +42869,9 @@ def mietvertrag_kontext(vorgang, fahrzeug, auftrag=None):
         "kunde_telefon": clean_text((vorgang or {}).get("kunde_telefon")) or "—",
         "kunde_email": clean_text((vorgang or {}).get("kunde_email")) or "—",
         "whatsapp_erlaubt": bool((vorgang or {}).get("whatsapp_erlaubt")),
-        "fahrzeug_bezeichnung": clean_text((fahrzeug or {}).get("bezeichnung")) or clean_text((fahrzeug or {}).get("kennzeichen")) or "—",
-        "kennzeichen": clean_text((fahrzeug or {}).get("kennzeichen")) or "—",
-        "fin": clean_text((fahrzeug or {}).get("fin_nummer")) or "—",
+        "fahrzeug_bezeichnung": clean_text((fahrzeug or {}).get("bezeichnung")) or kennzeichen or "—",
+        "kennzeichen": kennzeichen or "—",
+        "fin": public_vehicle_identifier((fahrzeug or {}).get("fin_nummer")) or "—",
         "start_datum": clean_text((vorgang or {}).get("start_label")) or clean_text((vorgang or {}).get("start_datum")) or "—",
         "end_datum": clean_text((vorgang or {}).get("end_label")) or clean_text((vorgang or {}).get("end_datum")) or "—",
         "tagessatz": tagessatz,
@@ -43261,7 +43263,7 @@ def make_mietvertrag_pdf(vorgang, fahrzeug, auftrag=None, snapshot=None, dokumen
 
 
 def mietvertrag_pdf_filename(vorgang, fahrzeug, version=None):
-    kennz = re.sub(r"[^A-Za-z0-9]+", "-", clean_text((fahrzeug or {}).get("kennzeichen")) or "Fahrzeug")
+    kennz = re.sub(r"[^A-Za-z0-9]+", "-", public_vehicle_identifier((fahrzeug or {}).get("kennzeichen")) or "Fahrzeug")
     suffix = f"_v{int(version)}" if version else ""
     return f"Mietvertrag_{kennz}_{(vorgang or {}).get('id', '')}{suffix}.pdf"
 
@@ -44574,7 +44576,8 @@ def admin_mietvertrag_senden(vorgang_id):
         return redirect(url_for("admin_mietvertrag", vorgang_id=vorgang_id))
     statuslink = mietvertrag_statuslink(auftrag)
     if weg == "email":
-        betreff = f"Ihr Mietvertrag – {clean_text(fahrzeug.get('kennzeichen'))}"
+        fahrzeug_label = public_vehicle_identifier(fahrzeug.get("kennzeichen")) or clean_text(fahrzeug.get("bezeichnung")) or "Mietfahrzeug"
+        betreff = f"Ihr Mietvertrag – {fahrzeug_label}"
         body = (
             f"Hallo {clean_text(vorgang.get('kunde_name')) or 'zusammen'},\n\n"
             "im Anhang finden Sie Ihren Mietvertrag für das Ersatz-/Mietfahrzeug.\n"
@@ -46379,9 +46382,9 @@ WEBSITE_MIETWAGEN_FLOTTE = {
         "merkmale": ("Kastenwagen", "Transporter", "150 km / Tag inklusive"),
         "bild": "mietwagen/ducato-hersteller.jpg",
         "bild_hinweis": "Herstellerabbildung · Symbolfoto; Ausstattung kann abweichen",
-        "status": "Verfügbar ab 01.12.2026",
+        "status": "Verfügbar ab 09.12.2026",
         "status_typ": "bald",
-        "verfuegbar_ab": "2026-12-01",
+        "verfuegbar_ab": "2026-12-09",
         "preis": "69 € / Tag",
         "preis_hinweis": "150 km pro Tag inklusive",
     },
@@ -47226,6 +47229,10 @@ def website_anfrage():
                     mietdaten.append(None)
             if all(mietdaten) and mietdaten[1] < mietdaten[0]:
                 errors.append("Das Mietende darf nicht vor dem Mietbeginn liegen.")
+            if mietwagen_fahrzeug_info and any(mietdaten):
+                hinweis = mietfahrzeug_freigabe_hinweis(mietwagen_fahrzeug_info, mietdaten[0] or mietdaten[1])
+                if hinweis:
+                    errors.append(hinweis)
         if wunschdatum:
             try:
                 wunschdatum_obj = date.fromisoformat(wunschdatum)
@@ -60183,6 +60190,7 @@ def mietwagen_anfrage():
     """Öffentliches Anfrageformular (ohne Login) — Handy ist Pflicht für den WhatsApp-Versand."""
     klassen = MIETFAHRZEUG_KLASSEN
     fahrzeuge = mietwagen_public_fahrzeuge()
+    heute = datetime.now(ZoneInfo("Europe/Berlin")).date()
     if request.method == "POST":
         limited, wait_seconds = public_form_rate_limit_status("mietwagen")
         if limited:
@@ -60202,7 +60210,7 @@ def mietwagen_anfrage():
                 formdata=request.form,
                 gesendet=False,
                 anfrage_ref="",
-                heute_iso=date.today().isoformat(),
+                heute_iso=heute.isoformat(),
             ), 429
         record_public_form_attempt("mietwagen")
         # Honeypot gegen Spam-Bots: echtes Feld bleibt leer
@@ -60225,8 +60233,12 @@ def mietwagen_anfrage():
         zeitraum_fehler = ""
         try:
             start_obj, _end_obj = validiere_mietzeitraum(start_datum, end_datum)
-            if start_obj < date.today():
+            if start_obj < heute:
                 zeitraum_fehler = "Das Abholdatum darf nicht in der Vergangenheit liegen."
+            elif wunsch_fahrzeug_id:
+                wunschfahrzeug = next((f for f in fahrzeuge if f["id"] == wunsch_fahrzeug_id), None)
+                if wunschfahrzeug:
+                    zeitraum_fehler = mietfahrzeug_freigabe_hinweis(wunschfahrzeug, start_obj)
         except ValueError as exc:
             zeitraum_fehler = str(exc)
         if len(name) < 2:
@@ -60340,7 +60352,7 @@ def mietwagen_anfrage():
         formdata=formdata,
         gesendet=gesendet,
         anfrage_ref=str(angefragte_ref) if gesendet else "",
-        heute_iso=date.today().isoformat(),
+        heute_iso=heute.isoformat(),
     )
 
 

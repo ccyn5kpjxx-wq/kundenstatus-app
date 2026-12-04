@@ -207,6 +207,15 @@ class ProductionTests(unittest.TestCase):
         cfg['fleet']['doblo-xl']['id'] = cfg['fleet']['i10']['id']
         self.assertTrue(any('eindeutige' in error for error in launch_errors(cfg)))
 
+    def test_optional_ducato_requires_matching_fleet_and_insurance_record(self):
+        cfg = self.ready_config()
+        cfg['fleet']['ducato'] = {'id': 987, 'expected_name': 'Fiat Ducato Kastenwagen Automatik', 'daily_cents': 6900}
+        self.assertTrue(any('Selbstfahrervermietungsschutz fehlt: ducato' in error for error in launch_errors(cfg)))
+        cfg['launch']['insurance']['ducato'] = dict(cfg['launch']['insurance']['i10'], vehicle_id=987)
+        self.assertEqual(launch_errors(cfg), [])
+        cfg['fleet']['ducato']['expected_name'] = 'Fiat Doblò XL'
+        self.assertTrue(any('Fahrzeugidentität fehlt: ducato' in error for error in launch_errors(cfg)))
+
     def test_each_launch_gate_independently_required(self):
         cfg=self.ready_config();self.assertEqual(launch_errors(cfg),[])
         old_method=json.loads(json.dumps(cfg));old_method['deposit_method']='charge_with_rent_refund_after_return'

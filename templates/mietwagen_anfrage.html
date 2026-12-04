@@ -143,7 +143,7 @@
           </label>
           {% for f in fahrzeuge %}
           <label class="mw-car" for="mietfahrzeug-{{ f.id }}">
-            <input id="mietfahrzeug-{{ f.id }}" type="radio" name="mietfahrzeug_id" value="{{ f.id }}" {% if vorauswahl == f.id %}checked{% endif %}>
+            <input id="mietfahrzeug-{{ f.id }}" type="radio" name="mietfahrzeug_id" value="{{ f.id }}" data-freigabe="{{ f.verfuegbar_ab }}" {% if vorauswahl == f.id %}checked{% endif %}>
             <div class="foto">{% if f.bild_url %}<img src="{{ f.bild_url }}" alt="{{ f.bezeichnung }}" loading="lazy">{% elif f.titelbild_id %}<img src="{{ url_for('mietwagen_public_bild', bild_id=f.titelbild_id) }}" alt="{{ f.bezeichnung }}" loading="lazy">{% else %}Foto folgt{% endif %}</div>
             <div class="info">
               <div class="name">{{ f.bezeichnung }}</div>
@@ -191,12 +191,15 @@
     const ende = form?.querySelector('[name="end_datum"]');
     if (!start || !ende) return;
     const abgleichen = () => {
-      ende.min = start.value || '{{ heute_iso }}';
+      const freigabe = form.querySelector('[name="mietfahrzeug_id"]:checked')?.dataset.freigabe || '';
+      start.min = freigabe > '{{ heute_iso }}' ? freigabe : '{{ heute_iso }}';
+      ende.min = start.value > start.min ? start.value : start.min;
       ende.setCustomValidity(start.value && ende.value && ende.value < start.value
         ? 'Die Rückgabe darf nicht vor der Abholung liegen.'
         : '');
     };
     start.addEventListener('change', abgleichen);
+    form.querySelectorAll('[name="mietfahrzeug_id"]').forEach(radio => radio.addEventListener('change', abgleichen));
     ende.addEventListener('change', abgleichen);
     abgleichen();
   })();

@@ -29,7 +29,7 @@ import mos_site_handoff
 from mietwagen_checkout import deferred_deposit_quote, deposit_authorization_opens, deposit_authorization_due
 from werkstatt_kontakt import BUSINESS_ADDRESS as WORKSHOP_ADDRESS, public_workshop_contact
 
-from mos_booking.fleet import LISTINGS, is_doblo_xl, valid_booking_fleet
+from mos_booking.fleet import LISTINGS, matches_listing_model, public_vehicle_identifier, valid_booking_fleet
 
 BERLIN = ZoneInfo('Europe/Berlin')
 WEEKLY_HANDOVER = {'timezone':'Europe/Berlin', 'weekdays':[0,1,2,3,4,5],
@@ -516,7 +516,7 @@ def register(portal):
                              (fleet_entry['id'],)).fetchone()
         if not vehicle or not int(vehicle['aktiv'] or 0) or portal.normalize_mietfahrzeug_status(vehicle['status']) in {'bald','wartung','inaktiv'}:
             raise RentalSelectionError('unavailable', 'Das zugeordnete Fahrzeug ist nicht verfügbar.')
-        if ((slug == 'doblo-xl' and not is_doblo_xl(vehicle['bezeichnung']))
+        if (not matches_listing_model(slug, vehicle['bezeichnung'])
                 or (cfg['mode'] == 'live' and vehicle['bezeichnung'] != fleet_entry['expected_name'])):
             raise RentalSelectionError('unavailable', 'Fahrzeugzuordnung muss von der Werkstatt geprüft werden.')
         release_hint = portal.mietfahrzeug_freigabe_hinweis(vehicle, a.date())
@@ -569,7 +569,8 @@ def register(portal):
                                 or (cfg['mode'] in {'live','stripe_test'} and not authorization))
         quoted={'slug':slug,'vehicle_id':f['id'],'vehicle_name':LISTINGS[slug],
             'portal_vehicle_name':vehicle['bezeichnung'],
-            'vehicle_plate':vehicle['kennzeichen'] or '', 'vehicle_vin':vehicle['fin_nummer'] or '',
+            'vehicle_plate':public_vehicle_identifier(vehicle['kennzeichen']),
+            'vehicle_vin':public_vehicle_identifier(vehicle['fin_nummer']),
             'start_slot':start,'end_slot':end,
             'slot_policy':'db_open_slots_v1',
             'days':days,'daily_cents':rate,'rental_cents':days*rate,
