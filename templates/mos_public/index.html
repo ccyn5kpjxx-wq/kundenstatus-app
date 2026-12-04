@@ -52,13 +52,15 @@
               <span class="entry-vehicle-media">
                 {% if slug == 'doblo-xl' %}
                   <img src="{{ url_for('static', filename='mietwagen/doblo-xl-hersteller.png') }}" alt="" width="1100" height="619">
+                {% elif slug == 'ducato' %}
+                  <img src="{{ url_for('static', filename='mietwagen/ducato-hersteller.jpg') }}" alt="" width="820" height="460">
                 {% elif slug in ('i10', 'kona') %}
                   <img src="{{ url_for('static', filename='mos-portal/' ~ slug ~ '.webp') }}" alt="" width="1100" height="619">
                 {% endif %}
                 <span class="entry-selector" aria-hidden="true"></span>
               </span>
               <span class="entry-vehicle-copy">
-                {% if slug == 'i10' %}<span class="entry-category">Kleinwagen</span>{% elif slug == 'kona' %}<span class="entry-category">Kompakt-SUV</span>{% elif slug == 'doblo-xl' %}<span class="entry-category">Transporter</span>{% endif %}
+                {% if slug == 'i10' %}<span class="entry-category">Kleinwagen</span>{% elif slug == 'kona' %}<span class="entry-category">Kompakt-SUV</span>{% elif slug in ('doblo-xl', 'ducato') %}<span class="entry-category">Transporter</span>{% endif %}
                 <strong class="entry-model-name">{{ name }}</strong>
                 {% if rate.daily_cents is defined %}
                   <span class="entry-rate"><b>{{ euro(rate.daily_cents) }}</b> / Tag</span>

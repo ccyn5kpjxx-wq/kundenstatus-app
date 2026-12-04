@@ -410,7 +410,7 @@
               <div class="rental-grid">
                 {% for key,auto in mietwagen_flotte.items() %}
                 <label class="rental-card">
-                  <input type="radio" name="mietwagen_fahrzeug" value="{{ key }}" {% if formdata.get('mietwagen_fahrzeug') == key %}checked{% endif %} required>
+                  <input type="radio" name="mietwagen_fahrzeug" value="{{ key }}" data-freigabe="{{ auto.get('verfuegbar_ab','') }}" {% if formdata.get('mietwagen_fahrzeug') == key %}checked{% endif %} required>
                   <span class="rental-photo">
                     <img src="{{ url_for('static', filename=auto['bild']) }}" alt="{{ auto.get('bild_hinweis', 'Symbolfoto') }} {{ auto['name'] }}" loading="lazy">
                     <span class="rental-status {% if auto['status_typ'] == 'bald' %}is-bald{% endif %}">{{ auto['status'] }}</span>
@@ -541,8 +541,22 @@
       const freierWunsch = document.getElementById('fahrzeug');
       const offeneAuswahl = document.getElementById('mietwagen-offen');
       if (!freierWunsch || !offeneAuswahl) return;
+      const beginn = document.getElementById('mietbeginn');
+      const ende = document.getElementById('mietende');
+      const heute = beginn.min;
+      const mietdatenAktualisieren = () => {
+        const freigabe = document.querySelector('[name="mietwagen_fahrzeug"]:checked')?.dataset.freigabe || '';
+        beginn.min = freigabe > heute ? freigabe : heute;
+        ende.min = beginn.value > beginn.min ? beginn.value : beginn.min;
+      };
+      document.querySelectorAll('[name="mietwagen_fahrzeug"]').forEach(radio => radio.addEventListener('change', mietdatenAktualisieren));
+      beginn.addEventListener('change', mietdatenAktualisieren);
+      mietdatenAktualisieren();
       freierWunsch.addEventListener('input', () => {
-        if (freierWunsch.value.trim()) offeneAuswahl.checked = true;
+        if (freierWunsch.value.trim()) {
+          offeneAuswahl.checked = true;
+          mietdatenAktualisieren();
+        }
       });
     })();
   </script>
