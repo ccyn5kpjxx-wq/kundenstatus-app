@@ -918,6 +918,12 @@ class PublicTests(unittest.TestCase):
             self.assertEqual(state['service'].read(hold)['status'],'pending')
             self.assertEqual(self.rows(),[])
 
+    def test_reconcile_still_alarms_for_missing_deposit_after_pickup(self):
+        with patch('mos_deposit_reminder.missing_deposit_overdue', return_value=1):
+            check = portal.app.test_cli_runner().invoke(args=['mos-booking-reconcile'])
+        self.assertNotEqual(check.exit_code, 0, check.output)
+        self.assertIn('Kaution nach Abholzeit noch offen: 1', check.output)
+
     def test_reconcile_alarms_if_card_hold_disappears_during_open_rent_checkout(self):
         with patch.dict(self.cfg,{'deposit_method':'card_authorization_at_booking'}):
             hold,intent_id,_=self.card_deposit()
