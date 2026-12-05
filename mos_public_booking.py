@@ -1216,8 +1216,9 @@ def register(portal):
                    f'Kautionserinnerungen versandt: {reminders["sent"]}; offen oder zu prüfen: {reminders["unresolved"]}; '
                    f'Kautionserinnerungen verspätet: {reminders["overdue"]}; '
                    f'Kaution nach Abholzeit noch offen: {reminders["missing_deposit_overdue"]}')
+        # An outstanding deposit is monitored by mos-booking-reconcile and does not prevent further mail delivery.
         if (errors or station_errors or unresolved_receipts or unresolved or missing or reminders['errors']
-                or reminders['unresolved'] or reminders['overdue'] or reminders['missing_deposit_overdue']):
+                or reminders['unresolved'] or reminders['overdue']):
             raise click.ClickException('MOS Bestell- oder Vertragszustellung ist noch nicht abgeschlossen.')
 
     @app.cli.command('mos-booking-reconcile')
