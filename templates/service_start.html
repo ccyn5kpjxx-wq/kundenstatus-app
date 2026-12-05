@@ -2,7 +2,10 @@
 {% block content %}
 <section class="sa-public-hero">
 <div class="sa-public-copy"><span class="sa-kicker"><span></span>Ihr Fahrzeug. In guten Händen.</span><h1>Ihr Service.<br><em>Einfach digital.</em></h1><p>Reifen buchen, einen Schaden melden oder Service abstimmen. Einfach hier. Persönlich bei uns.</p><a class="sa-button" href="{{ url_for('website_anfrage',anliegen='reifenservice') }}#kurzanfrage">Reifentermin buchen {{ icon('arrow') }}</a><div class="sa-hero-proof">{{ icon('check') }} Kein Konto für Ihre erste Anfrage</div></div>
-<div class="sa-public-visual" aria-hidden="true"><div class="sa-orbit"></div><img src="{{ url_for('static',filename='service-app-car.svg') }}" width="640" height="280" alt=""><div class="sa-floating-note">{{ icon('shield') }}<div><strong>Ihr Gärtner Service</strong><span>Ein Ansprechpartner. Alles am Fahrzeug.</span></div></div><span class="sa-visual-caption">Fahrzeugillustration</span></div>
+<div class="sa-public-visual" aria-hidden="true">
+  <img src="{{ url_for('static', filename='mietwagen/i10.jpg') }}" width="1200" height="816" alt="" fetchpriority="high">
+  <div class="sa-floating-note">{{ icon('shield') }}<div><strong>Ihr Gärtner Service</strong><span>Ein Ansprechpartner. Alles am Fahrzeug.</span></div></div>
+</div>
 </section>
 <div class="sa-section-heading"><div><p class="sa-eyebrow">So können wir helfen</p><h2>Was steht bei Ihnen an?</h2></div><span class="sa-subtle">Direkt online starten</span></div>
 <div class="sa-action-grid sa-public-actions">
