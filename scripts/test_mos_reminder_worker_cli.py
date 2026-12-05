@@ -75,7 +75,7 @@ class ReminderWorkerCliTests(unittest.TestCase):
                     'MOS_STRIPE_PUBLISHABLE_KEY': 'pk_live_synthetic_never_used',
                     'MOS_STRIPE_WEBHOOK_SECRET': 'whsec_synthetic_never_used'}
 
-    def run_sanitized_cli(self, sent):
+    def run_sanitized_cli(self, sent, expected_code=0):
         results = []
 
         def virtual_child(command, *, cwd, env, timeout, check):
@@ -102,7 +102,7 @@ class ReminderWorkerCliTests(unittest.TestCase):
 
         with patch('scripts.run_mos_render_contract_delivery.subprocess.run', side_effect=virtual_child):
             code = run_mail_starter(self.env, secret_root=self.config_file.parent)
-        self.assertEqual(code, 0, results[0].output + repr(results[0].exception))
+        self.assertEqual(code, expected_code, results[0].output + repr(results[0].exception))
         self.assertNotIn('mos_public_booking', self.portal.app.extensions)
         return results[0]
 
@@ -120,6 +120,25 @@ class ReminderWorkerCliTests(unittest.TestCase):
                          'miet_checkout_cancellations', 'miet_checkout_deposit_reminders',
                          'miet_checkout_contracts', 'miet_checkout_contract_delivery',
                          'miet_checkout_order_receipts'} <= names)
+
+    def test_overdue_deposit_is_reported_without_stopping_mail_delivery(self):
+        with patch('mos_deposit_reminder.missing_deposit_overdue', return_value=1):
+            result = self.run_sanitized_cli([])
+        self.assertIn('Kaution nach Abholzeit noch offen: 1', result.output)
+
+    def test_unresolved_contract_delivery_still_stops_the_worker(self):
+        self.run_sanitized_cli([])
+        db = self.db()
+        try:
+            db.execute("""INSERT INTO miet_checkout_contract_delivery
+                (hold_id,pdf_sha256,recipient,status,enqueued_at)
+                VALUES ('synthetic-hold','synthetic','test@example.test','review',?)""",
+                (datetime.now(timezone.utc).isoformat(),))
+            db.commit()
+        finally:
+            db.close()
+        result = self.run_sanitized_cli([], expected_code=1)
+        self.assertIn('Vertragszustellungen offen oder zu prüfen: 1', result.output)
 
     def test_mail_cli_sends_due_deposit_link_for_existing_paid_booking_without_stripe(self):
         db = self.db()
