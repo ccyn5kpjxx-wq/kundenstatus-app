@@ -18,6 +18,7 @@
   </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='homepage/homepage-kompakt.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='homepage/startseite.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='homepage/fahrzeugabholung.css') }}">
   <style>.trust-copy{min-width:0}.trust-email{flex-basis:100%;min-width:0;overflow-wrap:anywhere;font-size:12px}.footer-grid>div{min-width:0}.footer-contact{margin:14px 0 0}.footer-contact span{display:block}.footer-contact a{overflow-wrap:anywhere}</style>
 </head>
 <body class="compact-home home-overview" data-jahreszeit="{{ jahreszeit.key }}">
@@ -70,6 +71,24 @@
       {% endfor %}
       </div><p class="service-note">Auch HU/AU: Wir organisieren die Prüfung über unseren externen Prüfpartner.</p>
     </div></section>
+    <section class="vehicle-pickup" id="fahrzeugabholung" aria-labelledby="fahrzeugabholung-title">
+      <div class="wrap vehicle-pickup-layout">
+        <div class="vehicle-pickup-copy">
+          <p class="vehicle-pickup-kicker">Neu ab <time datetime="2026-12-15">15.12.2026</time></p>
+          <h2 id="fahrzeugabholung-title">Ihr Auto steht?<br><span>Wir holen es ab.</span></h2>
+          <p class="vehicle-pickup-intro">Bei Panne oder Unfall holen wir Ihr Fahrzeug mit unserem Autotransport-Anhänger zur Reparatur in unsere Werkstatt.</p>
+          <p class="vehicle-pickup-business"><strong>Auch für Autohäuser:</strong> Bei größeren Karosserieschäden stimmen wir die Abholung und die anschließende Reparatur mit Ihnen ab.</p>
+          <p class="vehicle-pickup-note">Abholung nach Absprache und Verfügbarkeit. Fahrzeugzustand, Standort und den geeigneten Transport klären wir vorab mit Ihnen.</p>
+          <div class="vehicle-pickup-actions">
+            <a class="vehicle-pickup-call" href="{{ werkstatt_oeffentlich.telefon_url }}">Abholung telefonisch anfragen</a>
+            <a class="vehicle-pickup-link" href="{{ url_for('oeffentliche_geschaeftspartner') }}#autohaeuser">Für Autohäuser</a>
+          </div>
+        </div>
+        <figure class="vehicle-pickup-image">
+          <img src="{{ url_for('static', filename='homepage/fahrzeugabholung-kona.png') }}" alt="Hyundai KONA auf einem Autotransport-Anhänger – bearbeitetes Beladungsbeispiel" width="2172" height="724" loading="lazy" decoding="async">
+        </figure>
+      </div>
+    </section>
     <section class="workshop-season section-pad" id="aktuell" aria-labelledby="current-title">
       <div class="wrap">
         <div class="section-head"><h2 id="current-title">Aktuell bei uns</h2><span class="season-name">{{ jahreszeit.label }}</span></div>

@@ -956,6 +956,8 @@
       </div>
     </div>
 
+    {% include '_kunden_fahrzeugabholung_news.html' %}
+
     {% if werkstattangebote %}
     <div class="panel mb-4 offer-decision-panel" id="werkstattangebote" tabindex="-1">
       <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
@@ -1173,7 +1175,8 @@
     </div>
     {% endif %}
 
-    {% if werkstatt_news %}
+    {% set general_werkstatt_news = werkstatt_news | rejectattr('news_key', 'equalto', 'fahrzeugabholung-2026') | list %}
+    {% if general_werkstatt_news %}
     <div class="panel mb-4">
       <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap mb-3">
         <div>
@@ -1182,7 +1185,7 @@
         </div>
       </div>
       <div class="news-strip">
-        {% for news in werkstatt_news %}
+        {% for news in general_werkstatt_news %}
         <div class="news-item">
           <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
             <span class="badge text-bg-{{ news['kategorie_meta']['farbe'] }}">{{ news['kategorie_meta']['label'] }}</span>

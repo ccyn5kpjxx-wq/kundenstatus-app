@@ -1,0 +1,20 @@
+{% if not session.get('admin') %}
+  {% set pickup_news_items = customer_werkstatt_news(limit=80) if customer_werkstatt_news is defined else (werkstatt_news if werkstatt_news is defined else []) %}
+  {% for pickup_news in pickup_news_items if pickup_news.news_key == 'fahrzeugabholung-2026' %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='customer-pickup-news.css') }}">
+  <section class="customer-pickup-news" aria-labelledby="customer-pickup-news-title">
+    <div class="customer-pickup-news-image">
+      <img src="{{ url_for('static', filename='homepage/fahrzeugabholung-kona.png') }}" alt="Hyundai KONA auf einem Autotransport-Anhänger – bearbeitetes Beladungsbeispiel" width="2172" height="724" loading="lazy" decoding="async">
+    </div>
+    <div class="customer-pickup-news-copy">
+      <p class="customer-pickup-news-kicker">Werkstatt-Neuigkeit</p>
+      <h2 id="customer-pickup-news-title">{{ pickup_news.titel }}</h2>
+      <p class="customer-pickup-news-text">{{ pickup_news.nachricht }}</p>
+      <div class="customer-pickup-news-actions">
+        <a class="customer-pickup-news-call" href="{{ werkstatt_oeffentlich.telefon_url }}">Abholung telefonisch anfragen</a>
+        <a class="customer-pickup-news-more" href="{{ url_for('oeffentliche_homepage') }}#fahrzeugabholung">Mehr zur Fahrzeugabholung</a>
+      </div>
+    </div>
+  </section>
+  {% endfor %}
+{% endif %}

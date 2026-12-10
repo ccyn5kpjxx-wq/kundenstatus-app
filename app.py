@@ -2429,6 +2429,20 @@ DEFAULT_WERKSTATT_NEWS = [
         "kategorie": "betrieb",
         "pinned": 1,
     },
+    {
+        "news_key": "fahrzeugabholung-2026",
+        "titel": "Neu ab 15.12.2026: Abholung bei Panne oder Unfall",
+        "nachricht": (
+            "Ab 15. Dezember 2026 holen wir Ihr Fahrzeug mit unserem Autotransport-Anhänger "
+            "zur Reparatur in unsere Werkstatt. Auch für Autohäuser bei größeren Karosserieschäden. "
+            "Die Abholung erfolgt nach Absprache und Verfügbarkeit. Fahrzeugzustand, Standort "
+            "und den geeigneten Transport klären wir vorab mit Ihnen."
+        ),
+        "start_datum": "",
+        "end_datum": "",
+        "kategorie": "betrieb",
+        "pinned": 1,
+    },
 ]
 
 EVENT_FELDER = (
@@ -2941,6 +2955,7 @@ def inject_csrf_helpers():
         "aufgaben_offen_heute_count": once(aufgaben_offen_heute_anzahl),
         "mietfahrzeuge_unterwegs_count": once(mietfahrzeuge_unterwegs_anzahl),
         "analysis_loading_news": analysis_loading_news,
+        "customer_werkstatt_news": list_werkstatt_news,
         "gt_motive_configured": bool(GT_MOTIVE_API_KEY or GT_MOTIVE_CLIENT_ID),
         "dat_api_status": dat_api_status_meta,
     }
@@ -38218,7 +38233,8 @@ def analysis_loading_news(limit=6):
             "text": clean_text(item.get("nachricht")) or clean_text(item.get("start_datum")),
         }
         for item in DEFAULT_WERKSTATT_NEWS
-        if clean_text(item.get("titel")) and (clean_text(item.get("nachricht")) or clean_text(item.get("start_datum")))
+        if item.get("news_key") != "fahrzeugabholung-2026"
+        and clean_text(item.get("titel")) and (clean_text(item.get("nachricht")) or clean_text(item.get("start_datum")))
     ]
 
 
@@ -57796,7 +57812,7 @@ def partner_dashboard(slug):
         postfach_items=postfach_items,
         postfach_count=partner_postfach_count(autohaus["id"], autohaus["slug"]),
         cockpit=autohaus_dashboard_daten(auftraege),
-        werkstatt_news=list_werkstatt_news(limit=5),
+        werkstatt_news=list_werkstatt_news(limit=6),
         mini_calendar=build_mini_monatskalender(
             auftraege,
             request.args.get("monat"),
