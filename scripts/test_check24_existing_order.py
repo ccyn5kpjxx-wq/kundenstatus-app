@@ -96,9 +96,32 @@ class ExistingOrderTest(unittest.TestCase):
         self.assertIsNone(self.service.rows()[0]['order_id'])
 
     def test_distinct_reference_does_not_block_new_booking(self):
-        self.manual(reference='CHECK24 TEST90011')
+        order = self.manual(reference='CHECK24 TEST90011')
+        db = self.p.get_db()
+        try:
+            db.execute('UPDATE auftraege SET notiz_intern=? WHERE id=?', ('CHECK24 TEST90012', order))
+            db.commit()
+        finally:
+            db.close()
         self.service.ingest(fixtures.synthetic_mail(), verified=True, auto_apply=True)
         self.assertEqual(self.service.rows()[0]['state'], 'applied')
+
+    def test_reference_in_internal_note_holds_different_manual_appointment(self):
+        order = self.manual(reference='Vier Reifen montieren')
+        db = self.p.get_db()
+        try:
+            db.execute("UPDATE auftraege SET annahme_datum='29.10.2026',annahme_uhrzeit='',notiz_intern=? WHERE id=?",
+                       ('CHECK24 TEST9001 · Buchungs- und Versandmail nennen einen anderen Termin.', order))
+            db.commit()
+        finally:
+            db.close()
+        self.service.ingest(fixtures.synthetic_mail(), verified=True, auto_apply=True)
+        row = self.service.rows()[0]
+        self.assertEqual(row['state'], 'review')
+        self.assertIn('manuellen Reifenauftrag', row['note'])
+        self.assertIsNone(row['order_id'])
+        with self.assertRaisesRegex(ValueError, 'Annahmetermin'):
+            self.service.link_existing(row['id'], order)
 
     def test_refuses_untrusted_original_and_hash_changes(self):
         order = self.manual()

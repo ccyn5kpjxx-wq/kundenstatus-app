@@ -49,6 +49,21 @@ def synthetic_mail(body=BODY, *, sender="montagepartner@check24.de", date="Mon, 
 
 
 class Check24MailParserTest(unittest.TestCase):
+    def test_booking_reference_between_appointment_heading_and_interval(self):
+        body = BODY.replace('Gebuchter Termin\n', 'Gebuchter Termin\nBestellnummer: TEST9001\n')
+        for html in (False, True):
+            with self.subTest(html=html):
+                content = ''.join('<p>' + line + '</p>' for line in body.splitlines()) if html else body
+                result = parse_check24_mail(synthetic_mail(content, html=html))
+                self.assertTrue(result['valid'], result['errors'])
+                self.assertEqual(result['start_at'], '2026-10-30T08:00:00+01:00')
+                self.assertEqual(result['end_at'], '2026-10-30T08:30:00+01:00')
+        wrong_reference = body.replace('Bestellnummer: TEST9001', 'Bestellnummer: TEST9002')
+        self.assertFalse(parse_check24_mail(synthetic_mail(wrong_reference))['valid'])
+        interval = 'Fr. 30. Oktober um 08:00 - 08:30 Uhr'
+        outside = body.replace(interval, '').replace('Gebuchte Leistungen\n', 'Gebuchte Leistungen\n' + interval + '\n')
+        self.assertFalse(parse_check24_mail(synthetic_mail(outside))['valid'])
+
     def test_vehicle_section_is_not_a_second_customer_name(self):
         body = BODY.replace('Gebuchter Termin\n', 'Fahrzeugdaten\nKennzeichen: TEST-AB 123\nGebuchter Termin\n')
         for html in (False, True):

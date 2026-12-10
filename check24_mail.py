@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 
 
 MAX_MAIL_BYTES = 5 * 1024 * 1024
-PARSER_VERSION = 4
+PARSER_VERSION = 5
 BERLIN = ZoneInfo("Europe/Berlin")
 MONTHS = {name: index for index, name in enumerate((
     "januar", "februar", "märz", "april", "mai", "juni", "juli", "august",
@@ -228,7 +228,7 @@ def parse_check24_mail(raw_bytes):
             anchor = mail_date.astimezone(BERLIN).date()
     except (ValueError, TypeError, OverflowError):
         pass
-    appointment_text = _section(text, r"Gebuchter Termin", r"Gebuchte Leistungen|Bestellnummer")
+    appointment_text = _section(text, r"Gebuchter Termin", r"Gebuchte Leistungen|Kunde|Fahrzeugdaten|Gesamtpreis")
     matches = list(APPOINTMENT.finditer(appointment_text))
     if len(matches) != 1 or len(list(APPOINTMENT.finditer(text))) != 1:
         errors.append("Gebuchtes Datum und Zeitintervall fehlen oder sind nicht eindeutig.")

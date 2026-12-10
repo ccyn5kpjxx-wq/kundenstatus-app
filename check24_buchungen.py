@@ -174,14 +174,15 @@ class Check24Bookings:
         if not re.fullmatch(r'[A-Z0-9]+', provider_id or ''):
             return []
         contains = '%' + provider_id + '%'
-        rows = db.execute("""SELECT id,auftragsnummer,beschreibung,analyse_text FROM auftraege
+        rows = db.execute("""SELECT id,auftragsnummer,beschreibung,analyse_text,notiz_intern FROM auftraege
             WHERE quelle='intern' AND leistungsart='reifenservice' AND
-            (UPPER(TRIM(auftragsnummer))=? OR UPPER(beschreibung) LIKE ? OR UPPER(analyse_text) LIKE ?)
-            ORDER BY id""", (provider_id, contains, contains)).fetchall()
+            (UPPER(TRIM(auftragsnummer))=? OR UPPER(beschreibung) LIKE ? OR UPPER(analyse_text) LIKE ?
+             OR UPPER(notiz_intern) LIKE ?)
+            ORDER BY id""", (provider_id, contains, contains, contains)).fetchall()
         reference = re.compile(r'\bCHECK24[\s:·-]*(?:(?:Bestellung|Bestellnummer|Bestellnr\.?)'
                                r'[\s:#-]+)?' + re.escape(provider_id) + r'(?![A-Z0-9])', re.I)
         return [r['id'] for r in rows if (r['auftragsnummer'] or '').strip().upper() == provider_id
-                or any(reference.search(r[key] or '') for key in ('beschreibung', 'analyse_text'))]
+                or any(reference.search(r[key] or '') for key in ('beschreibung', 'analyse_text', 'notiz_intern'))]
 
     def _attach_manual(self, db, order_id, data, start, intake):
         db.execute('UPDATE auftraege SET status=status WHERE id=?', (order_id,))
