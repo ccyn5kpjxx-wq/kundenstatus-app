@@ -15,12 +15,14 @@ from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from mos_company_identity import (LEGAL_NAME, BUSINESS_ADDRESS, REGISTERED_SEAT,
+from mos_company_identity import (LEGAL_NAME, BUSINESS_ADDRESS, LEGACY_BUSINESS_ADDRESS, REGISTERED_SEAT,
                                   REGISTER_COURT, REGISTER_NUMBER, MANAGING_DIRECTOR)
+from mos_customer_contact import CONTACT_POLICY, validate_customer_contact
 
 
 LESSOR_NAME = LEGAL_NAME
 LESSOR_ADDRESS = BUSINESS_ADDRESS
+LEGACY_LESSOR_ADDRESS = LEGACY_BUSINESS_ADDRESS
 OFFER_NAME = 'Autovermietung MOS'
 
 
@@ -49,7 +51,12 @@ def snapshot(payload):
     if q.get('payment_method') == 'onsite' or q.get('deposit_method') == 'pay_at_pickup':
         from mietwagen_checkout import validate_onsite_quote
         validate_onsite_quote(q)
-    if q.get('lessor_name', LESSOR_NAME) != LESSOR_NAME or q.get('lessor_address', LESSOR_ADDRESS) != LESSOR_ADDRESS:
+    # Older offers omitted the address and implicitly signed the former
+    # default. Never replace that default when reconstructing their hash.
+    lessor_address = q.get('lessor_address', LEGACY_LESSOR_ADDRESS)
+    if (q.get('lessor_name', LESSOR_NAME) != LESSOR_NAME
+            or lessor_address not in (LESSOR_ADDRESS, LEGACY_LESSOR_ADDRESS)
+            or (q.get('customer_contact_policy') == CONTACT_POLICY and lessor_address != LESSOR_ADDRESS)):
         raise ValueError('Die Vertragspartei der Buchung muss geprüft werden.')
     if q.get('deposit_authorized_cents', 0) and (
         q.get('deposit_method') != 'card_authorization_at_booking'
@@ -77,7 +84,7 @@ def snapshot(payload):
             or type(q.get('days')) is not int or not 1 <= q['days'] <= 28):
         raise ValueError('Ungültige Regel für die verlängerte Kreditkartenautorisierung.')
     contract = {
-        'lessor_name': LESSOR_NAME, 'lessor_address': LESSOR_ADDRESS,
+        'lessor_name': LESSOR_NAME, 'lessor_address': lessor_address,
         'offer_name': OFFER_NAME, 'customer_name': customer['name'],
         'customer_email': customer['email'], 'vehicle_name': q['vehicle_name'],
         'vehicle_id': q['vehicle_id'], 'vehicle_plate': q['vehicle_plate'],
@@ -106,6 +113,17 @@ def snapshot(payload):
             raise ValueError('Vermieterkontakt im unterschriebenen Angebot ist ungültig.')
         contract['lessor_email'] = email
         contract['lessor_phone'] = phone
+    # Only new, explicitly marked offers bind these fields. An old signed
+    # payload must keep its exact original contract hash and stored PDF bytes.
+    if 'customer_contact_policy' in q:
+        if q['customer_contact_policy'] != CONTACT_POLICY:
+            raise ValueError('Die Kundendaten der Buchung müssen erneut geprüft werden.')
+        signed_at = datetime.fromisoformat(q['signed_at']) if q.get('signed_at') else None
+        contact = validate_customer_contact(customer.get('telefon'), customer.get('geburtsdatum'),
+                                            q['start_slot'], now=signed_at)
+        contract['customer_contact_policy'] = CONTACT_POLICY
+        contract['customer_phone'] = contact['telefon']
+        contract['customer_birthdate'] = contact['geburtsdatum']
     return contract
 
 
@@ -194,6 +212,10 @@ def render_pdf(contract, signed_at, signature, document_hash, signature_record_h
              ' · Geschäftsführer: ' + MANAGING_DIRECTOR, 'MOSSmall'),
         para('Mieter: ' + contract['customer_name'] + ' · ' + contract['customer_email']),
     ]
+    if contract.get('customer_contact_policy') == CONTACT_POLICY:
+        birthday = datetime.strptime(contract['customer_birthdate'], '%Y-%m-%d').strftime('%d.%m.%Y')
+        story.append(para('Telefon des Mieters: ' + contract['customer_phone'] +
+                          ' · Geburtsdatum: ' + birthday))
     if 'lessor_email' in contract and 'lessor_phone' in contract:
         story.append(para('Kontakt des Vermieters: ' + contract['lessor_email'] +
                           ' · Telefon ' + contract['lessor_phone']))

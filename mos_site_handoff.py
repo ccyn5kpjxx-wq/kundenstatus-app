@@ -91,5 +91,10 @@ def validated_prefill(fields, cfg, now=None):
     if (not isinstance(planned, str) or planned and
             (not re.fullmatch(r'\d{1,7}', planned) or int(planned) > 1000000)):
         raise ValueError('Bitte eine gültige geplante Fahrstrecke angeben.')
-    return {'vehicle': slug, 'start': slots[0].isoformat(), 'end': slots[1].isoformat(),
-            'name': name, 'email': email, 'planned_km': int(planned) if planned else None}
+    result = {'vehicle': slug, 'start': slots[0].isoformat(), 'end': slots[1].isoformat(),
+              'name': name, 'email': email, 'planned_km': int(planned) if planned else None}
+    phone, birthday = fields.get('telefon',''), fields.get('geburtsdatum','')
+    if phone or birthday:
+        from mos_customer_contact import validate_customer_contact
+        result.update(validate_customer_contact(phone,birthday,slots[0],now=now))
+    return result

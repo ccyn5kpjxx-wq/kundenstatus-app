@@ -24,6 +24,8 @@ LONG_RENTAL_MAX_DAYS = 30
 
 def init_schema(db):
     mos_operator_notice.init_schema(db)
+    from mos_admin_records import init_schema as init_admin_records
+    init_admin_records(db)
     db.execute('''CREATE TABLE IF NOT EXISTS miet_checkout_holds (
         id TEXT PRIMARY KEY, request_key TEXT NOT NULL UNIQUE,
         mietfahrzeug_id INTEGER NOT NULL, start_datum TEXT NOT NULL, end_datum TEXT NOT NULL,
@@ -257,6 +259,12 @@ class SharedCheckout:
     def reserve(self, request_key, vehicle_id, start, end, customer, quote):
         if not self._new_bookings_enabled():
             raise ValueError('Gemeinsamer Test-Checkout ist deaktiviert.')
+        if quote.get('customer_contact_policy'):
+            from mos_customer_contact import CONTACT_POLICY, validate_customer_contact
+            if quote['customer_contact_policy'] != CONTACT_POLICY:
+                raise ValueError('Unbekannte Regel für die Kundendaten.')
+            customer = {**customer, **validate_customer_contact(
+                customer.get('telefon'), customer.get('geburtsdatum'), quote.get('start_slot'))}
         start, end = self.p.validiere_mietzeitraum(start, end)
         self.p.validiere_mietkontakt(customer.get('telefon'), customer.get('email'))
         name = self.p.clean_text(customer.get('name'))
@@ -282,8 +290,10 @@ class SharedCheckout:
         if (deferred_deposit_quote(quote) and type(quote.get('days')) is int
                 and quote['days'] > STANDARD_DEPOSIT_MAX_DAYS and not extended_deposit_quote(quote)):
             raise ValueError('Mieten über fünf Tage benötigen eine bestätigte verlängerte Kreditkartenautorisierung; höchstens 28 Miettage.')
-        payload = json.dumps({'customer': {'name': name, 'telefon': customer.get('telefon', ''),
-                            'email': customer.get('email', '')}, 'quote': quote}, sort_keys=True)
+        customer_payload = {'name': name, 'telefon': customer.get('telefon', ''), 'email': customer.get('email', '')}
+        if quote.get('customer_contact_policy'):
+            customer_payload['geburtsdatum'] = customer['geburtsdatum']
+        payload = json.dumps({'customer': customer_payload, 'quote': quote}, sort_keys=True)
         verify_amounts = onsite or _card_authorization_quote(quote) or is_long_rental_paid_deposit(quote)
         notify_pending = not onsite and quote.get('test_only') is False and bool(quote.get('signed_contract_hash'))
         if verify_amounts:

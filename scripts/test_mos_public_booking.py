@@ -60,6 +60,10 @@ class PublicTests(unittest.TestCase):
 
     def post(self,path,data=None,client=None):
         client=client or self.client
+        data=dict(data or {})
+        if path.endswith('/checkout'):
+            data.setdefault('telefon','06261 1234567')
+            data.setdefault('geburtsdatum','1980-01-01')
         with client.session_transaction() as s:csrf=s.get('csrf_token')
         return client.post(path,data={**(data or {}),'csrf_token':csrf})
 
@@ -94,7 +98,7 @@ class PublicTests(unittest.TestCase):
         payload = json.loads(before[0]['payload'])
         self.assertNotIn('pickup_address', payload['quote'])
         original_lessor = payload['quote']['lessor_address']
-        self.assertIn('Binauer Höhe', original_lessor)
+        self.assertIn(BUSINESS_ADDRESS, original_lessor)
         page = self.client.get(status_url).get_data(as_text=True)
         self.assertIn('Aktuelle Abholadresse', page)
         self.assertIn(BUSINESS_ADDRESS, page)

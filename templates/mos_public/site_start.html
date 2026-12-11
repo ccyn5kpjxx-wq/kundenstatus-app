@@ -38,6 +38,14 @@
       if (Object.hasOwn(payload, key)) fields.push(key);
     }
     if (fields.length === 5 || !fields.every(key => typeof payload[key] === 'string')) return;
+    // Older Site versions may omit contact details. The final booking form
+    // always requires them; a handoff never creates a hold or a payment.
+    for (const key of ['telefon', 'geburtsdatum']) {
+      if (Object.hasOwn(payload, key)) {
+        if (typeof payload[key] !== 'string') return;
+        fields.push(key);
+      }
+    }
     try { if (JSON.stringify(payload).length > 2048) return; } catch (_) { return; }
     accepted = true;
     stop();

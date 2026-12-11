@@ -46,7 +46,7 @@
   </div>
   {% endif %}
 
-  <main class="portal-shell portal-main{% if not (booking_stage|default(0) in [1,2]) %} portal-main-reading{% endif %}" id="inhalt" tabindex="-1">
+  <main class="portal-shell portal-main{% if not (booking_stage|default(0) in [1,2]) %} portal-main-reading{% endif %}{% block main_class %}{% endblock %}" id="inhalt" tabindex="-1">
     {% block content %}{% endblock %}
   </main>
   <footer class="portal-footer">

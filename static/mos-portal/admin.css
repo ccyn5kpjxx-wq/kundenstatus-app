@@ -1,0 +1,158 @@
+.portal-main.mos-admin-main { max-width: 1280px; }
+.mos-admin { --admin-muted: #596157; --admin-line: #dde2d8; }
+.mos-admin .mos-admin-header { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; margin-bottom: 27px; }
+.mos-admin .mos-admin-eyebrow { color: #a63c27; font-size: .8125rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; margin: 0 0 8px; }
+.mos-admin h1 { font-size: clamp(1.9rem, 3.4vw, 2.8rem); letter-spacing: -.045em; margin: 0 0 10px; }
+.mos-admin .mos-admin-intro { color: var(--admin-muted); margin: 0; }
+.mos-admin .mos-admin-nav { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 10px 18px; max-width: 380px; }
+.mos-admin .mos-admin-nav .button { font-size: .875rem; min-height: 44px; padding: 10px 15px; }
+.mos-admin .mos-admin-nav-link { font-size: .8125rem; color: var(--admin-muted); line-height: 1.5; }
+.mos-admin .mos-admin-overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0 0 26px; }
+.mos-admin .mos-admin-overview > div { display: flex; align-items: center; gap: 14px; padding: 17px 20px; border: 1px solid var(--admin-line); border-radius: 12px; background: #fff; }
+.mos-admin .mos-admin-overview strong { font-size: 1.75rem; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
+.mos-admin .mos-admin-overview span { font-size: .8125rem; color: #566050; line-height: 1.4; max-width: 110px; }
+.mos-admin .mos-admin-overview .needs-attention { background: #fff7eb; border-color: #e6ceaa; color: #6b4818; }
+.mos-admin .mos-admin-filters { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(180px, 240px) auto; align-items: end; gap: 12px 16px; margin-bottom: 24px; }
+.mos-admin .mos-admin-filters label { font-size: .8125rem; padding: 0; }
+.mos-admin .mos-admin-filters input, .mos-admin .mos-admin-filters select { margin-top: 6px; }
+.mos-admin .mos-admin-filters button { min-height: 46px; font-size: .875rem; }
+.mos-admin .mos-admin-filter-count { grid-column: 1 / -1; margin: 0; color: var(--admin-muted); font-size: .8125rem; }
+.mos-admin .mos-bookings { display: grid; gap: 18px; }
+.mos-admin .mos-booking { border: 1px solid #d5dccf; border-radius: 14px; background: #fff; overflow: clip; scroll-margin-top: 24px; }
+.mos-admin .mos-booking:target { outline: 3px solid #c75b3e; outline-offset: 3px; }
+.mos-admin .mos-booking-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 22px; padding: 23px 25px 20px; }
+.mos-admin .mos-booking-identity { min-width: 0; }
+.mos-admin .mos-booking-ref { margin: 0 0 7px; color: var(--admin-muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .07em; font-variant-numeric: tabular-nums; }
+.mos-admin .mos-booking h2 { font-size: clamp(1.125rem, 1.8vw, 1.4rem); line-height: 1.3; letter-spacing: -.025em; margin: 0 0 5px; overflow-wrap: anywhere; }
+.mos-admin .mos-booking-vehicle { font-size: .9375rem; font-weight: 650; color: #454d41; margin: 0; }
+.mos-admin .mos-booking-contact { font-size: .8125rem; color: var(--admin-muted); margin: 4px 0 0; overflow-wrap: anywhere; }
+.mos-admin .mos-booking-state { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; flex-shrink: 0; max-width: 235px; }
+.mos-admin .mos-state { display: inline-flex; align-items: center; border: 1px solid #d9e2d4; background: #f0f4ed; color: #355039; border-radius: 100px; padding: 5px 11px; font-size: .8125rem; font-weight: 750; line-height: 1.4; }
+.mos-admin .mos-state-review { color: #713e15; border-color: #e4c5a3; background: #fff3e4; }
+.mos-admin .mos-state-open { color: #565341; border-color: #dedac7; background: #f7f5eb; }
+.mos-admin .mos-state-active { color: #245c72; border-color: #bdd9e2; background: #ecf5f8; }
+.mos-admin .mos-state-closed { color: #5e6158; border-color: #dce0d6; background: #f2f3ef; }
+.mos-admin .mos-test-tag { padding: 3px 8px; border: 1px solid #e8cf98; border-radius: 5px; color: #6d511e; background: #fff7e2; font-size: .75rem; font-weight: 700; }
+.mos-admin .mos-booking-direct { color: #6a6e63; font-size: .75rem; line-height: 1.5; padding-block: 4px; }
+.mos-admin .mos-booking-contacts { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, .8fr); gap: 14px; padding: 0 25px 20px; margin: 0; }
+.mos-admin .mos-booking-contacts dt { font-size: .75rem; color: var(--admin-muted); font-weight: 500; margin: 0 0 4px; }
+.mos-admin .mos-booking-contacts dd { margin: 0; font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
+.mos-admin .mos-booking-contacts a { color: #3c4936; }
+.mos-admin .mos-missing { color: #74796f; font-size: .8125rem; font-weight: 400; }
+.mos-admin .mos-contact-update { margin: 0 25px 20px; border: 1px solid #e0e5d9; border-radius: 8px; background: #f8faf5; }
+.mos-admin .mos-contact-update > summary { padding: 11px 14px; font-size: .8125rem; font-weight: 650; }
+.mos-admin .mos-contact-update > div { padding: 15px; border-top: 1px solid #e0e5d9; }
+.mos-admin .mos-contact-update p { font-size: .8125rem; line-height: 1.6; color: #596451; }
+.mos-admin .mos-contact-update form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+.mos-admin .mos-contact-update form label { font-size: .8125rem; padding: 0; }
+.mos-admin .mos-contact-update form input:not([type=hidden]) { margin-top: 5px; }
+.mos-admin .mos-contact-update form button { justify-self: start; align-self: end; font-size: .875rem; }
+.mos-admin .mos-booking-summary { display: grid; grid-template-columns: 1.15fr 1.15fr .85fr 1fr; gap: 0; padding: 0 25px; margin: 0 0 17px; }
+.mos-admin .mos-booking-summary > div { padding: 12px 18px; border-left: 1px solid #e4e8df; }
+.mos-admin .mos-booking-summary > div:first-child { padding-left: 0; border-left: 0; }
+.mos-admin .mos-booking-summary dt { color: var(--admin-muted); font-size: .75rem; font-weight: 550; margin-bottom: 4px; }
+.mos-admin .mos-booking-summary dd { color: #2e382b; font-size: .875rem; line-height: 1.5; font-weight: 700; margin: 0; }
+.mos-admin .mos-booking-summary span { display: block; color: var(--admin-muted); font-size: .75rem; line-height: 1.45; margin-top: 2px; }
+.mos-admin .mos-booking-next { margin: 0; padding: 12px 25px; border-top: 1px solid #e5e9e0; color: #4a5444; background: #f7f9f4; font-size: .8125rem; line-height: 1.6; }
+.mos-admin .mos-booking-next-review { color: #714820; background: #fff8ee; border-top-color: #efdeca; }
+.mos-admin .mos-booking-shortcuts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 14px 25px; }
+.mos-admin .mos-booking-shortcuts:empty { display: none; }
+.mos-admin .mos-booking-shortcuts .button { font-size: .8125rem; min-height: 42px; padding: 9px 13px; }
+.mos-admin .mos-booking-invoice { font-size: .8125rem; color: #4a5942; line-height: 1.5; padding-block: 9px; }
+.mos-admin .mos-invoice-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 18px; padding: 14px; border: 1px solid #dfe5d6; border-radius: 8px; background: #f4f7ef; }
+.mos-admin .mos-invoice-entry p { margin: 0; flex: 1 1 220px; }
+.mos-admin .mos-invoice-entry .button { font-size: .8125rem; min-height: 42px; padding: 9px 13px; }
+.mos-admin .mos-booking-details > summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 15px 25px; border-top: 1px solid var(--admin-line); font-size: .875rem; font-weight: 750; min-height: 52px; }
+.mos-admin .mos-booking-details > summary::after { content: "+"; font-size: 1.4rem; font-weight: 500; line-height: 1; }
+.mos-admin .mos-booking-details[open] > summary::after { content: "−"; }
+.mos-admin .mos-booking-details > summary span { margin-left: auto; font-size: .75rem; color: #65705e; font-weight: 500; }
+.mos-admin .mos-booking-details > summary:hover { background: #f5f7f1; }
+.mos-admin .mos-booking-detail-content { padding: 0 25px 22px; border-top: 1px solid var(--admin-line); background: #fcfdf9; }
+.mos-admin .mos-detail-block { padding-block: 23px; border-bottom: 1px solid var(--admin-line); }
+.mos-admin .mos-detail-block h3 { font-size: 1rem; margin-bottom: 15px; color: #35442d; }
+.mos-admin .mos-detail-block p, .mos-admin .mos-finance-content p { font-size: .875rem; line-height: 1.65; overflow-wrap: anywhere; }
+.mos-admin .mos-detail-block details { margin-top: 14px; border: 1px solid var(--admin-line); border-radius: 8px; background: #fff; }
+.mos-admin .mos-detail-block details > summary, .mos-admin .mos-finance-actions > summary { padding: 13px 15px; font-weight: 750; font-size: .875rem; min-height: 46px; }
+.mos-admin .mos-detail-block details[open] > summary { border-bottom: 1px solid var(--admin-line); }
+.mos-admin .mos-detail-block details > p, .mos-admin .mos-detail-block details > form { margin: 16px; }
+.mos-admin .mos-detail-block form, .mos-admin .mos-finance-content form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; margin-block: 16px; }
+.mos-admin .mos-detail-block form > label, .mos-admin .mos-finance-content form > label { padding: 0; font-size: .8125rem; line-height: 1.55; }
+.mos-admin .mos-detail-block form > label input:not([type=checkbox]), .mos-admin .mos-finance-content form > label input:not([type=checkbox]), .mos-admin .mos-finance-content form select { margin-top: 5px; }
+.mos-admin .mos-detail-block form > label:has(input[type=checkbox]), .mos-admin .mos-finance-content form > label:has(input[type=checkbox]) { grid-column: 1 / -1; font-weight: 500; }
+.mos-admin .mos-detail-block form > button, .mos-admin .mos-finance-content form > button { grid-column: 1 / -1; justify-self: start; font-size: .875rem; }
+.mos-admin .mos-finance-actions { margin-top: 22px; border: 1px solid #ddc5b7; border-radius: 9px; background: #fff8f4; }
+.mos-admin .mos-finance-actions > summary { color: #834a2e; }
+.mos-admin .mos-finance-content { padding: 0 17px 17px; border-top: 1px solid #ebdacf; }
+.mos-admin .mos-finance-content .mos-finance-note { padding-top: 15px; color: #74442e; }
+.mos-admin .mos-finance-content details > summary { padding-block: 10px; color: #6e402b; font-weight: 750; }
+.mos-admin .mos-finance-content details { margin-bottom: 15px; }
+.mos-admin .mos-reference { margin-top: 18px; color: #5e6657; font-size: .8125rem; }
+.mos-admin .mos-reference summary { padding-block: 7px; }
+.mos-admin .mos-reference code { display: block; max-width: 100%; padding: 10px 12px; color: #505848; background: #f0f3eb; border-radius: 6px; overflow-wrap: anywhere; }
+.mos-admin .mos-archive-actions { margin-top: 20px; padding: 0; border: 1px solid #d5dccd; border-radius: 9px; background: #f7faf3; }
+.mos-admin .mos-archive-actions > summary { padding: 13px 15px; font-size: .875rem; font-weight: 750; }
+.mos-admin .mos-archive-actions > div { padding: 15px; border-top: 1px solid #d5dccd; }
+.mos-admin .mos-archive-actions p { font-size: .875rem; overflow-wrap: anywhere; }
+.mos-admin .mos-archive-actions form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+.mos-admin .mos-archive-actions form label { font-size: .8125rem; padding: 0; }
+.mos-admin .mos-archive-actions form input:not([type=hidden]):not([type=checkbox]) { margin-top: 5px; }
+.mos-admin .mos-archive-actions form label:has(input[type=checkbox]), .mos-admin .mos-archive-actions form button { grid-column: 1 / -1; }
+.mos-admin .mos-archive-actions form button { justify-self: start; font-size: .875rem; }
+.mos-admin .mos-admin-empty { padding: 32px 26px; border: 1px dashed #cbd4c3; border-radius: 13px; background: #fafcf7; margin: 18px 0; }
+.mos-admin .mos-admin-empty h2 { font-size: 1.25rem; letter-spacing: -.025em; }
+.mos-admin .mos-admin-empty p { font-size: .9375rem; color: var(--admin-muted); margin-bottom: 0; }
+.mos-admin .mos-admin-empty .button { margin-top: 18px; }
+.mos-admin .mos-admin-slots { border: 1px solid var(--admin-line); border-radius: 12px; background: #fff; margin-top: 30px; }
+.mos-admin .mos-admin-slots > summary { padding: 18px 22px; font-size: .9375rem; font-weight: 750; min-height: 58px; }
+.mos-admin .mos-admin-slots > summary span { display: inline; margin-left: 12px; color: #64705b; font-weight: 500; font-size: .8125rem; }
+.mos-admin .mos-slot-content { padding: 24px; border-top: 1px solid var(--admin-line); }
+.mos-admin .mos-slot-content h2 { font-size: 1.4rem; }
+.mos-admin .mos-slot-content p { font-size: .9375rem; line-height: 1.65; max-width: 900px; }
+.mos-admin .mos-slot-content > form { display: flex; align-items: end; flex-wrap: wrap; gap: 12px 18px; padding: 17px; border: 1px solid #e1e6db; border-radius: 9px; margin-block: 18px; background: #f8faf5; }
+.mos-admin .mos-slot-content > form label { min-width: 190px; padding: 0; font-size: .8125rem; }
+.mos-admin .mos-slot-content > form label input { margin-top: 5px; }
+.mos-admin .mos-slot-content > form > input[type=date] { width: auto; flex: 1 1 200px; }
+.mos-admin .mos-slot-content > div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; border-top: 1px solid #e1e6db; padding-block: 12px; }
+.mos-admin .mos-slot-content > div strong { font-size: .875rem; font-variant-numeric: tabular-nums; }
+.mos-admin .mos-slot-content > div form { margin: 0; }
+.mos-admin .mos-slot-content button { font-size: .875rem; }
+@media (max-width: 1000px) {
+  .mos-admin .mos-admin-header { flex-direction: column; gap: 18px; }
+  .mos-admin .mos-admin-nav { justify-content: flex-start; max-width: none; }
+  .mos-admin .mos-admin-overview { gap: 10px; }
+  .mos-admin .mos-admin-overview > div { padding: 15px; gap: 10px; }
+  .mos-admin .mos-booking-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 0; }
+  .mos-admin .mos-booking-summary > div:nth-child(3) { border-left: 0; padding-left: 0; }
+}
+@media (max-width: 720px) {
+  .mos-admin .mos-admin-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mos-admin .mos-admin-filters { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+  .mos-admin .mos-admin-filters button { justify-self: start; }
+  .mos-admin .mos-booking-header { padding: 20px 18px 17px; gap: 14px; }
+  .mos-admin .mos-booking-state { max-width: 150px; }
+  .mos-admin .mos-booking-summary { padding-inline: 18px; }
+  .mos-admin .mos-booking-contacts { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-inline: 18px; }
+  .mos-admin .mos-contact-update { margin-inline: 18px; }
+  .mos-admin .mos-contact-update form { grid-template-columns: minmax(0, 1fr); }
+  .mos-admin .mos-booking-summary > div { padding-right: 12px; padding-left: 12px; }
+  .mos-admin .mos-booking-next { padding-inline: 18px; }
+  .mos-admin .mos-booking-shortcuts { padding-inline: 18px; }
+  .mos-admin .mos-booking-details > summary { padding-inline: 18px; }
+  .mos-admin .mos-booking-details > summary span { display: none; }
+  .mos-admin .mos-booking-detail-content { padding-inline: 16px; }
+  .mos-admin .mos-detail-block form, .mos-admin .mos-finance-content form { grid-template-columns: minmax(0, 1fr); }
+  .mos-admin .mos-archive-actions form { grid-template-columns: minmax(0, 1fr); }
+  .mos-admin .mos-admin-slots > summary span { display: block; margin: 4px 0 0; }
+  .mos-admin .mos-slot-content { padding: 18px; }
+}
+@media (max-width: 420px) {
+  .mos-admin .mos-booking-header { flex-direction: column; }
+  .mos-admin .mos-booking-state { flex-direction: row; align-items: center; flex-wrap: wrap; max-width: 100%; gap: 7px 12px; }
+  .mos-admin .mos-booking-summary { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .mos-admin .mos-booking-summary > div { border-left: 0; border-top: 1px solid #e6eade; padding: 10px 0; }
+  .mos-admin .mos-booking-summary > div:first-child { border-top: 0; }
+}
+@media print {
+  .mos-admin .mos-admin-nav, .mos-admin .mos-admin-filters, .mos-admin .mos-admin-slots { display: none; }
+  .mos-admin .mos-booking { break-inside: avoid; }
+}

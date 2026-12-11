@@ -8545,6 +8545,10 @@ BACKUP_TABLES = (
 # Solange das so ist, darf ein altes Paket keinen vorhandenen MOS-Bestand
 # (auch keinen bereits abgeschlossenen Zahlungs-/Vertragsbeleg) ersetzen.
 MOS_IMPORT_PROTECTED_TABLES = (
+    "miet_checkout_admin_contacts",
+    "miet_checkout_booking_archives",
+    "miet_checkout_admin_events",
+    "miet_checkout_invoices",
     "miet_checkout_holds",
     "miet_checkout_events",
     "miet_checkout_deposit_auths",
@@ -11529,6 +11533,8 @@ def init_db():
         """
     )
     mietwagen_checkout.init_schema(db)
+    from mos_rental_invoice import init_schema as init_mos_rental_invoice_schema
+    init_mos_rental_invoice_schema(db)
     workshop_booking_whatsapp.init_schema(db)
     init_reifen_bestellung_schema(db)
     init_reifen_kauf_schema(db)
@@ -42451,7 +42457,9 @@ def verfuegbare_mietfahrzeuge_nach_klasse(start, end):
 # ---------------------------------------------------------------------------
 
 MIETVERTRAG_VERMIETER_NAME = "Gärtner GmbH Karosserie + Lack"
-MIETVERTRAG_VERMIETER_ADRESSE = "Binauer Höhe 4, 74821 Mosbach-Lohrbach"
+MIETVERTRAG_VERMIETER_ADRESSE = WORKSHOP_ADDRESS
+MIETVERTRAG_UEBERGABEORT_STANDARD = f"Betriebsgelände des Vermieters, {WORKSHOP_ADDRESS}"
+MIETVERTRAG_UEBERGABEORT_ALT = "Betriebsgelände des Vermieters, 74821 Mosbach-Lohrbach"
 
 MIETVERTRAG_FELDER = [
     {"name": "kunde_adresse", "label": "Anschrift des Mieters", "typ": "text", "default": ""},
@@ -42478,7 +42486,7 @@ MIETVERTRAG_FELDER = [
     {"name": "tank_nachfuell_pauschale_euro", "label": "Betankungszuschlag je Liter (EUR)", "typ": "euro", "default": "2,50"},
     {"name": "bearbeitungsgebuehr_owi_euro", "label": "Bearbeitungsgebühr je Bußgeld (EUR)", "typ": "euro", "default": "25,00"},
     {"name": "verspaetungspauschale_euro", "label": "Zuschlag je Std. Verspätung (EUR)", "typ": "euro", "default": "15,00"},
-    {"name": "uebergabeort", "label": "Übergabe-/Rückgabeort", "typ": "text", "default": "Betriebsgelände des Vermieters, 74821 Mosbach-Lohrbach"},
+    {"name": "uebergabeort", "label": "Übergabe-/Rückgabeort", "typ": "text", "default": MIETVERTRAG_UEBERGABEORT_STANDARD},
     {"name": "anlass_reparatur", "label": "Anlass (Reparaturauftrag / Kennzeichen)", "typ": "text", "default": ""},
     {"name": "abrechnung_versicherung", "label": "Abrechnung mit gegnerischer Versicherung", "typ": "text", "default": "nein, Mieter zahlt selbst"},
     {"name": "auslandsfahrt_erlaubt", "label": "Auslandsfahrten erlaubt", "typ": "text", "default": "nein"},
@@ -42811,6 +42819,11 @@ def mietvertrag_felder_werte(vorgang, fahrzeug=None):
         except (ValueError, TypeError):
             gespeichert = {}
     werte.update({k: v for k, v in gespeichert.items() if k in werte})
+    if (not mietvertrag_ist_fixiert(vorgang)
+            and werte.get("uebergabeort") == MIETVERTRAG_UEBERGABEORT_ALT):
+        # Refresh only the exact former default in unsigned drafts. Individual
+        # locations and immutable signed snapshots keep their recorded value.
+        werte["uebergabeort"] = MIETVERTRAG_UEBERGABEORT_STANDARD
     # Mietpreis pro Tag aus dem Fahrzeug vorbelegen, wenn nicht gesetzt
     if not werte.get("mietpreis_tag") and fahrzeug:
         werte["mietpreis_tag"] = tagessatz_label(fahrzeug.get("tagessatz")).replace(" €", "")
@@ -44205,7 +44218,7 @@ def admin_mietvertrag(vorgang_id):
         versandweg=weg,
         versandziel=ziel,
         vermieter_name=MIETVERTRAG_VERMIETER_NAME,
-        vermieter_adresse=MIETVERTRAG_VERMIETER_ADRESSE,
+        vermieter_adresse=clean_text(kontext.get("vermieter_adresse")) or MIETVERTRAG_VERMIETER_ADRESSE,
         kosten=kosten,
         fixiert=fixiert,
         rechtlich_freigegeben=mietvertrag_rechtlich_freigegeben(),
@@ -61549,6 +61562,8 @@ app.config["MAILBOX_OUTBOX_DIR"] = os.environ.get("MAILBOX_OUTBOX_DIR") or str(U
 register_mailbox(app, admin_required, get_werkstatt_imap_config, get_werkstatt_smtp_config, get_db)
 
 mos_public_booking.register(__import__(__name__))
+from mos_rental_invoice import register_mos_rental_invoices
+rental_invoices = register_mos_rental_invoices(__import__(__name__))
 app.config['MOS_TERMINATION_ENABLED'] = env_flag('MOS_TERMINATION_ENABLED', False)
 mos_termination.register(__import__(__name__), enabled=app.config['MOS_TERMINATION_ENABLED'])
 init_db()

@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, current_app, has_request_context, redirect, render_template, request, session, url_for
 from itsdangerous import URLSafeTimedSerializer, BadSignature
-from mos_public_contract import LESSOR_ADDRESS, LESSOR_NAME, init_schema as init_contract_schema
+from mos_public_contract import LESSOR_ADDRESS, LEGACY_LESSOR_ADDRESS, LESSOR_NAME, init_schema as init_contract_schema
 from mos_public_contract import finalize as finalize_contract, presign_quote, read as read_contract, signature_png
 from mos_public_contract import signed_payload
 from mos_handover import init_schema as init_handover_schema, existing as existing_handover, record as record_handover
@@ -28,6 +28,8 @@ from mos_contract_delivery import _single_address
 import mos_site_handoff
 from mietwagen_checkout import deferred_deposit_quote, deposit_authorization_opens, deposit_authorization_due
 from werkstatt_kontakt import BUSINESS_ADDRESS as WORKSHOP_ADDRESS, public_workshop_contact
+from mos_customer_contact import CONTACT_POLICY, validate_customer_contact, latest_birthdate
+from mos_admin_records import customer_contact, archive_state, archive_booking, save_contact
 
 from mos_booking.fleet import LISTINGS, matches_listing_model, public_vehicle_identifier, valid_booking_fleet
 
@@ -568,6 +570,7 @@ def register(portal):
         charged=not onsite and (deposit_method=='charge_with_rent_refund_after_return'
                                 or (cfg['mode'] in {'live','stripe_test'} and not authorization))
         quoted={'slug':slug,'vehicle_id':f['id'],'vehicle_name':LISTINGS[slug],
+            'customer_contact_policy': CONTACT_POLICY,
             'portal_vehicle_name':vehicle['bezeichnung'],
             'vehicle_plate':public_vehicle_identifier(vehicle['kennzeichen']),
             'vehicle_vin':public_vehicle_identifier(vehicle['fin_nummer']),
@@ -731,7 +734,7 @@ def register(portal):
             if q.get('long_rental_deposit_policy')=='paid_at_booking_v1':
                 text+='\nDie bezahlte Kaution wird nach dokumentierter unbeanstandeter Rückgabe vollständig auf das ursprünglich verwendete Zahlungsmittel erstattet. Den Bearbeitungsstatus findest du im Buchungsstatus.'
         text+='\nAktuelle Abholadresse (persönliche Schlüsselübergabe): Gärtner, '+WORKSHOP_ADDRESS+'.'
-        text+='\nVermieter und Vertragspartner: '+q.get('lessor_name',LESSOR_NAME)+', '+q.get('lessor_address',LESSOR_ADDRESS)
+        text+='\nVermieter und Vertragspartner: '+q.get('lessor_name',LESSOR_NAME)+', '+q.get('lessor_address',LEGACY_LESSOR_ADDRESS)
         if q.get('lessor_email') or q.get('lessor_phone'):
             text+='\nKontakt Vermieter: '+', '.join(filter(None,(q.get('lessor_email'),q.get('lessor_phone'))))
         text+='\nAutovermietung MOS ist nur die Bezeichnung des Angebots, keine eigene Vertragspartei.'
@@ -769,6 +772,7 @@ def register(portal):
     def admin_bookings():
         selected=request.args.get('hold_id','').strip()
         if len(selected)>100:abort(400)
+        archive_view=request.args.get('view')=='archive'
         db=portal.get_db()
         try:
             sql='''SELECT h.*,c.signed_at,d.status AS deposit_status,
@@ -796,11 +800,20 @@ def register(portal):
                 LEFT JOIN miet_checkout_returns ret ON ret.hold_id=h.id
                 LEFT JOIN miet_checkout_return_clearances clearance ON clearance.hold_id=h.id
                 LEFT JOIN miet_checkout_vehicle_readiness readiness ON readiness.hold_id=h.id
+                LEFT JOIN miet_checkout_booking_archives archive ON archive.hold_id=h.id
                 '''
             if selected:
                 holds=[dict(r) for r in db.execute(sql+' WHERE h.id=?',(selected,)).fetchall()]
             else:
-                holds=[dict(r) for r in db.execute(sql+' ORDER BY h.expires_at DESC LIMIT 100').fetchall()]
+                archive_filter=('archive.archived_at IS NOT NULL AND archive.restored_at IS NULL' if archive_view
+                                else '(archive.hold_id IS NULL OR archive.restored_at IS NOT NULL)')
+                holds=[dict(r) for r in db.execute(sql+' WHERE '+archive_filter+' ORDER BY h.expires_at DESC LIMIT 100').fetchall()]
+            archive_count=db.execute('SELECT COUNT(*) AS n FROM miet_checkout_booking_archives WHERE restored_at IS NULL').fetchone()['n']
+            for h in holds:
+                h['customer']=customer_contact(db,h,json.loads(h['payload']))
+                h.update(archive_state(db,h))
+                h['rental_id']=h.get('mietvorgang_id')
+                h['rental_reference']='M-'+str(h['rental_id']) if h['rental_id'] else ''
             weekly=weekly_handover_enabled(app.config.get('MOS_PUBLIC_BOOKING',{}))
             open_slots=listed_slots(db,True,weekly)
             closed_slots=listed_slots(db,False)
@@ -809,7 +822,6 @@ def register(portal):
             payload=json.loads(h['payload'])
             h['q']=payload['quote']
             h['station_inquiry_status']=station_inquiry_status(h, h['q'])
-            h['customer']=payload.get('customer', {})
             h['account']=account(h['id'], onsite=h['q'].get('payment_method')=='onsite')
             h['order_receipt_open_minutes']=None
             h['order_receipt_delay_seconds']=None
@@ -854,8 +866,35 @@ def register(portal):
                 except ValueError:
                     pass
         return render_template('mos_public/admin.html',holds=holds,
+                               archive_view=archive_view,archive_count=archive_count,
                                request_id=secrets.token_urlsafe(24),
                                **slot_page_view(open_slots,weekly,closed_slots))
+
+    @bp.post('/admin/<hold_id>/archiv')
+    @portal.admin_required
+    def admin_archive(hold_id):
+        state=setup()
+        h=state['service'].read(hold_id)
+        with state['service'].locked(h['mietfahrzeug_id']) as (db,_):
+            archive_booking(db,hold_id,action=request.form.get('action'),
+                            operator_name=request.form.get('operator_name',''),
+                            reason=request.form.get('reason',''),
+                            returned_confirmed=request.form.get('returned_confirmed')=='1')
+        portal.flash('Buchung wieder eingeblendet. Zurückgegebene Mieten bleiben abgeschlossen.' if request.form.get('action')=='restore'
+                     else 'Buchung archiviert. Vertrags- und Zahlungsnachweise bleiben erhalten.','success')
+        return redirect(url_for('mos_public.admin_bookings',view='archive' if request.form.get('action')=='archive' else None),code=303)
+
+    @bp.post('/admin/<hold_id>/kontakt')
+    @portal.admin_required
+    def admin_contact(hold_id):
+        state=setup()
+        h=state['service'].read(hold_id)
+        with state['service'].locked(h['mietfahrzeug_id']) as (db,_):
+            save_contact(db,hold_id,telefon=request.form.get('telefon',''),
+                         geburtsdatum=request.form.get('geburtsdatum',''),
+                         operator_name=request.form.get('operator_name',''))
+        portal.flash('Kontaktdaten und Mindestalter geprüft. Der signierte Originalvertrag bleibt unverändert.','success')
+        return redirect(url_for('mos_public.admin_bookings',hold_id=hold_id,step='handover')+'#hold-'+hold_id,code=303)
 
     @bp.get('/admin/termine')
     @portal.admin_required
@@ -960,7 +999,9 @@ def register(portal):
         try:
             if existing_handover(db,hold_id):
                 return redirect(url_for('mos_public.admin_bookings',hold_id=hold_id)+'#hold-'+hold_id,code=303)
+            current_contact=customer_contact(db,h,json.loads(h['payload']))
         finally:db.close()
+        validate_customer_contact(current_contact.get('phone'),current_contact.get('geburtsdatum'),q['start_slot'])
         try:odometer=int(request.form.get('odometer_km',''))
         except (TypeError,ValueError):raise ValueError('Kilometerstand als ganze Zahl eingeben.') from None
         attestations={name:request.form.get(name)=='yes' for name in
@@ -1385,7 +1426,8 @@ def register(portal):
         if payment_method=='onsite':
             selection['payment_method']=payment_method
         change_url=url_for('mos_public.index',**selection)
-        return render_template('mos_public/quote.html',q=q,token=token,prefill=prefill,change_url=change_url)
+        return render_template('mos_public/quote.html',q=q,token=token,prefill=prefill,change_url=change_url,
+                               customer_birthdate_max=latest_birthdate(q['start_slot']))
 
     @bp.get('/start')
     def site_start():
@@ -1408,7 +1450,9 @@ def register(portal):
         if request.form.get('payment_method',payment_method)!=payment_method:
             raise ValueError('Die Zahlungsart wurde geändert. Bitte die Preisübersicht erneut öffnen.')
         state=setup();key=hashlib.sha256((owner()+token).encode()).hexdigest()
-        customer={'name':request.form.get('name','').strip(),'email':request.form.get('email','').strip(),'telefon':''}
+        customer={'name':request.form.get('name','').strip(),'email':request.form.get('email','').strip()}
+        customer.update(validate_customer_contact(request.form.get('telefon',''),
+                         request.form.get('geburtsdatum',''),q['start_slot']))
         if (not customer['name'] or len(customer['name'])>150 or len(customer['email'])>254
                 or not _single_address(customer['email'])):
             raise ValueError('Bitte gültigen Namen und E-Mail angeben.')

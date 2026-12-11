@@ -1,11 +1,14 @@
-"""Registered company details for new individual MOS booking documents.
+"""Company details and current business address for new MOS documents.
 
-Historical signed documents keep their stored, immutable bytes. Update these
-details only against a current official register extract.
+Historical signed documents keep their stored, immutable bytes. Registered
+seat, court and registration details remain separate from the workshop address.
 """
 
+from werkstatt_kontakt import BUSINESS_ADDRESS as WORKSHOP_ADDRESS
+
 LEGAL_NAME = 'Gärtner GmbH Karosserie + Lack'
-BUSINESS_ADDRESS = 'Binauer Höhe 4, 74821 Mosbach, Deutschland'
+BUSINESS_ADDRESS = WORKSHOP_ADDRESS + ', Deutschland'
+LEGACY_BUSINESS_ADDRESS = 'Binauer Höhe 4, 74821 Mosbach, Deutschland'
 REGISTERED_SEAT = 'Mosbach'
 REGISTER_COURT = 'Amtsgericht Mannheim'
 REGISTER_NUMBER = 'HRB 754425'

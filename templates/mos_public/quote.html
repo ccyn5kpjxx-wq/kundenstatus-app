@@ -128,7 +128,15 @@
     <div><label for="email">{{ 'E-Mail-Adresse' if live else 'Test-E-Mail (kein Versand)' }}</label>
       <input id="email" name="email" type="email" maxlength="254" required autocomplete="{{ 'email' if live else 'off' }}"{% if prefill %} value="{{ prefill.email }}"{% endif %}>
     </div>
+    <div><label for="telefon">Telefonnummer</label>
+      <input id="telefon" name="telefon" type="tel" maxlength="40" required autocomplete="tel" aria-describedby="customer-contact-help"{% if prefill and prefill.telefon is defined %} value="{{ prefill.telefon }}"{% endif %}>
+    </div>
+    <div><label for="geburtsdatum">Geburtsdatum</label>
+      <input id="geburtsdatum" name="geburtsdatum" type="date" required autocomplete="bday" aria-describedby="customer-age-help"{% if customer_birthdate_max is defined %} max="{{ customer_birthdate_max }}"{% endif %}{% if prefill and prefill.geburtsdatum is defined %} value="{{ prefill.geburtsdatum }}"{% endif %}>
+    </div>
   </div>
+  <p class="small muted" id="customer-contact-help">Gib eine Telefonnummer an, unter der wir dich zur Buchung und Übergabe erreichen können. Telefonnummer und Geburtsdatum stehen in deinem unterschriebenen Mietvertrag.</p>
+  <p class="small" id="customer-age-help"><strong>Mindestalter bei Mietbeginn: 21 Jahre.</strong> Ausweis und Führerschein prüfen wir persönlich bei der Abholung. Bitte lade hier keine Ausweis- oder Führerscheinkopie hoch.</p>
   {% if prefill and prefill.planned_km is not none %}<p class="small">Deine geplante Fahrstrecke: {{ prefill.planned_km }} km. Sie ändert den oben ausgewiesenen Mietpreis nicht. Tatsächliche Mehrkilometer werden bei Rückgabe gesondert abgerechnet.</p>{% endif %}
   <label class="quote-consent"><input type="checkbox" name="accept" value="yes" required><span>{% if live %}Ich habe die Preisübersicht gelesen und stimme den Mietbedingungen dieser Version zu.{% else %}Ich habe Preisübersicht und gekennzeichnete Entwurfsbedingungen für diesen Test gelesen.{% endif %}</span></label>
 
@@ -143,7 +151,7 @@
   <label class="quote-consent"><input type="checkbox" name="sign_confirm" value="yes" required><span>{% if live %}Ich habe die angezeigten Buchungsdaten geprüft und erfasse meine Unterschrift für die Buchungsunterlagen.{% else %}Ich habe das angezeigte Buchungsangebot geprüft und unterschreibe es vor der Zahlung.{% endif %}</span></label>
   <details class="checkout-details">
     <summary>Angaben korrigieren und Unterschrift speichern</summary>
-    <p>Mit „Auswahl ändern“ kannst du Eingabefehler vor der Unterschrift korrigieren. Name und E-Mail lassen sich direkt im Formular berichtigen. Eine gezeichnete Unterschrift kannst du mit „Unterschrift löschen“ zurücksetzen.</p>
+    <p>Mit „Auswahl ändern“ kannst du Eingabefehler vor der Unterschrift korrigieren. Name, E-Mail, Telefonnummer und Geburtsdatum lassen sich direkt im Formular berichtigen. Eine gezeichnete Unterschrift kannst du mit „Unterschrift löschen“ zurücksetzen.</p>
     {% if onsite %}
     <p>Bis zum Absenden kannst du Fahrzeug, Zeitraum und Zahlungsart über „Auswahl ändern“ korrigieren. Gärtner prüft die Verfügbarkeit und nimmt deine Bestellung mit der Buchungsbestätigung an. Die unterschriebene Fassung ist im Buchungsstatus als PDF abrufbar. Die Vertragssprache ist Deutsch.</p>
     {% else %}

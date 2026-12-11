@@ -312,6 +312,55 @@ class DepositReminderTests(unittest.TestCase):
                 self.assertEqual(missing_deposit_overdue(self.portal, self.start), 0)
                 self.assertEqual(self.row(), audit)
 
+    def test_completed_legacy_rental_full_cycle_excludes_missing_card_without_fake_return(self):
+        # Administrative closure does not fabricate a return protocol or alter
+        # the confirmed hold. It must still stop deposit reminders and alarms.
+        hold_before = self.hold()
+        for status in ('zurueck', 'storniert'):
+            with self.subTest(status=status):
+                self.execute('UPDATE mietvorgaenge SET status=?,rueckgabe_datum=NULL', (status,))
+                with patch('mos_deposit_reminder._smtp_send') as smtp:
+                    result = run_cycle(self.portal, self.cfg, live=True, enabled=True,
+                                       now=self.start + timedelta(days=30))
+                    smtp.assert_not_called()
+                self.assertEqual(result, {'queued': 0, 'overdue': 0, 'errors': 0, 'sent': 0,
+                                          'unresolved': 0, 'missing_deposit_overdue': 0})
+                self.assertEqual(self.hold(), hold_before)
+                self.assertIsNone(self.row())
+
+    def test_completed_legacy_rental_existing_reminder_states_never_stop_worker_or_change_deposit(self):
+        enqueue_due(self.portal, self.start)
+        self.execute('INSERT INTO miet_checkout_deposit_auths VALUES (?,?,NULL)', (self.hold_id, 'review'))
+        hold_before = self.hold()
+        for rental_status in ('zurueck', 'storniert'):
+            for mail_status in ('queued', 'overdue', 'review', 'sending', 'sent'):
+                with self.subTest(rental_status=rental_status, mail_status=mail_status):
+                    self.execute('UPDATE mietvorgaenge SET status=?,rueckgabe_datum=NULL', (rental_status,))
+                    self.execute("UPDATE miet_checkout_deposit_reminders SET status=?,detail='immutable SMTP audit'", (mail_status,))
+                    audit = self.row()
+                    with patch('mos_deposit_reminder._smtp_send') as smtp:
+                        result = run_cycle(self.portal, self.cfg, live=True, enabled=True,
+                                           now=self.start + timedelta(days=30))
+                        smtp.assert_not_called()
+                    self.assertTrue(all(value == 0 for value in result.values()), result)
+                    self.assertEqual(self.hold(), hold_before)
+                    after = self.row()
+                    if mail_status == 'queued':
+                        self.assertEqual(after['status'], 'skipped')
+                        for key in ('attempts', 'attempted_at', 'accepted_at', 'payload_sha256'):
+                            self.assertEqual(after[key], audit[key])
+                    else:
+                        self.assertEqual(after, audit)
+                    db = self.portal.get_db()
+                    try:
+                        auth = dict(db.execute('SELECT * FROM miet_checkout_deposit_auths').fetchone())
+                        rental = dict(db.execute('SELECT * FROM mietvorgaenge WHERE id=7').fetchone())
+                    finally:
+                        db.close()
+                    self.assertEqual(auth, {'hold_id': self.hold_id, 'status': 'review', 'capture_before': None})
+                    self.assertEqual(rental['status'], rental_status)
+                    self.assertIsNone(rental['rueckgabe_datum'])
+
     def test_invalid_deferred_time_is_an_error_instead_of_silent_green_monitor(self):
         self.payload['quote']['start_slot'] = 'invalid-time'
         self.execute('UPDATE miet_checkout_holds SET payload=?', (json.dumps(self.payload),))

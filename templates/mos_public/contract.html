@@ -25,6 +25,8 @@
     <dl class="contract-lines">
       <div><dt>{{ 'Vermieter und Vertragspartner' if signed else 'Vorgesehener Vermieter und Vertragspartner' }}</dt><dd>{{ contract.lessor_name }}, {{ contract.lessor_address }}. „Autovermietung MOS“ bezeichnet das Mietangebot und ist keine eigene Vertragspartei.</dd></div>
       <div><dt>{{ 'Mieter' if signed else 'Anfragende Person' }}</dt><dd>{{ contract.customer_name }} · {{ contract.customer_email }}</dd></div>
+      {% if contract.customer_phone|default('') %}<div><dt>Telefonnummer des Mieters</dt><dd>{{ contract.customer_phone }}</dd></div>{% endif %}
+      {% if contract.customer_birthdate|default('') %}<div><dt>Geburtsdatum des Mieters</dt><dd>{{ contract.customer_birthdate[8:10] }}.{{ contract.customer_birthdate[5:7] }}.{{ contract.customer_birthdate[:4] }}</dd></div>{% endif %}
       <div><dt>Fahrzeug</dt><dd>{{ contract.vehicle_name }}</dd></div>
       <div><dt>Kennzeichen / FIN</dt><dd>{{ contract.vehicle_plate or 'Wird vor Übergabe mitgeteilt' }}{% if contract.vehicle_vin %} · {{ contract.vehicle_vin }}{% endif %}</dd></div>
       <div><dt>Abholung</dt><dd>{{ contract.start_slot|mos_slot }}</dd></div>

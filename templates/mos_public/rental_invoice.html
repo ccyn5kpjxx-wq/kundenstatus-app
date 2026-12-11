@@ -1,0 +1,43 @@
+{% extends 'mos_public/base.html' %}
+{% block title %}Mietrechnung vorbereiten{% endblock %}
+{% block content %}
+<section class="card">
+  {% for category,message in get_flashed_messages(with_categories=true) %}<p role="status" class="{{ 'error' if category in ['warning','danger','error'] else '' }}">{{ message }}</p>{% endfor %}
+  <p><a href="{{ url_for('mos_public.admin_bookings', hold_id=hold.id) }}">Zur Buchung</a></p>
+  <h1>Mietrechnung · M-{{ hold.mietvorgang_id }}</h1>
+  <p>{{ contract.customer_name }} · {{ quote.vehicle_name }}</p>
+  <p>{{ quote.start_slot|mos_slot }} bis {{ quote.end_slot|mos_slot }}</p>
+  <p><strong>Mietpreis einschließlich 19 % MwSt.: {{ '%.2f'|format(quote.rental_cents/100)|replace('.', ',') }} €</strong></p>
+  <p>Die rückzahlbare Kaution von {{ '%.2f'|format(quote.deposit_cents/100)|replace('.', ',') }} € gehört nicht zum Rechnungsbetrag. Zahlungsbelege bleiben getrennt.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if invoice %}
+    {% if invoice.state == 'ready' %}
+      <p><strong>Rechnung {{ invoice.voucher_number }}</strong> ist in Lexware fertiggestellt.</p>
+    {% elif invoice.state == 'draft' %}
+      <p><strong>Rechnungsentwurf vorhanden.</strong> Die endgültige Rechnungsnummer wird nach der Fertigstellung angezeigt. Ein Entwurf hat noch kein druckbares Rechnungs-PDF.</p>
+    {% else %}
+      <p class="error">Die Vorbereitung läuft oder ihr Ausgang muss geprüft werden. Es wird kein zweiter Entwurf erstellt. Prüfen Sie den vorhandenen Auftrag in Lexware und gleichen Sie den Status ab.</p>
+    {% endif %}
+    {% if invoice.remote_id %}<p><a class="button" href="https://app.lexware.de/permalink/invoices/edit/{{ invoice.remote_id }}" target="_blank" rel="noopener noreferrer">{{ 'Rechnung in Lexware öffnen' if invoice.state == 'ready' else 'Denselben Entwurf in Lexware prüfen und fertigstellen' }}</a></p>{% endif %}
+    <dl><dt>Rechnungsempfänger</dt><dd>{{ billing.name }}<br>{{ billing.street }}<br>{{ billing.zip }} {{ billing.city }}</dd></dl>
+    <form method="post" action="{{ url_for('mos_rental_invoice.refresh',hold_id=hold.id) }}">{{ csrf_field()|safe }}<button class="secondary">Rechnungsstatus abgleichen</button></form>
+    {% if invoice.remote_id %}<p><a class="button secondary" href="{{ url_for('mos_rental_invoice.print_invoice',hold_id=hold.id) }}" target="_blank" rel="noopener">Rechnung ausdrucken</a></p><p>Das Original-PDF öffnet sich, sobald dieser Beleg in Lexware fertiggestellt ist. Drucken Sie es über die Druckfunktion des PDF-Fensters.</p>{% endif %}
+  {% elif not eligible %}
+    <p class="error">Für eine offene, stornierte oder ungeklärte Buchung kann hier keine Mietrechnung vorbereitet werden.</p>
+  {% elif not configured %}
+    <p class="error">Die Lexware-Verbindung ist noch nicht eingerichtet.</p>
+  {% else %}
+    <p>Prüfen Sie die Rechnungsanschrift. Der Mietpreis wird aus dem unterschriebenen Vertrag übernommen. Erst Ihr Klick erstellt einen Entwurf in Lexware. Es wird keine E-Mail versendet.</p>
+    <form method="post" action="{{ url_for('mos_rental_invoice.create',hold_id=hold.id) }}">
+      {{ csrf_field()|safe }}
+      <label>Name / Firma<input name="name" value="{{ billing.name|default('') }}" required maxlength="150" autocomplete="organization"></label>
+      <label>Straße und Hausnummer<input name="street" value="{{ billing.street|default('') }}" required maxlength="150" autocomplete="street-address"></label>
+      <label>Postleitzahl<input name="zip" value="{{ billing.zip|default('') }}" required pattern="[0-9]{5}" maxlength="5" inputmode="numeric" autocomplete="postal-code"></label>
+      <label>Ort<input name="city" value="{{ billing.city|default('') }}" required maxlength="100" autocomplete="address-level2"></label>
+      <p>Land: Deutschland</p>
+      <label><input type="checkbox" name="reviewed" value="yes" required> Empfänger und Mietpreis geprüft. Für diesen Mietvorgang wurde noch keine Rechnung anderweitig erstellt.</label>
+      <button>Rechnungsentwurf erstellen</button>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}
