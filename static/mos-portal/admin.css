@@ -62,6 +62,22 @@
 .mos-admin .mos-invoice-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 18px; padding: 14px; border: 1px solid #dfe5d6; border-radius: 8px; background: #f4f7ef; }
 .mos-admin .mos-invoice-entry p { margin: 0; flex: 1 1 220px; }
 .mos-admin .mos-invoice-entry .button { font-size: .8125rem; min-height: 42px; padding: 9px 13px; }
+.mos-admin .mos-required { display: inline-block; margin-left: 5px; font-size: .6875rem; font-weight: 750; color: #85492c; }
+.mos-admin .mos-field-help { display: block; margin-top: 6px; color: var(--admin-muted); font-size: .75rem; font-weight: 450; line-height: 1.5; }
+.mos-admin .mos-odometer-record { padding: 11px 14px; border-left: 3px solid #81966d; background: #f0f5eb; font-variant-numeric: tabular-nums; }
+.mos-admin .mos-mileage-summary, .mos-admin .mos-mileage-preview { margin: 0 0 20px; padding: 18px; border: 1px solid #d5dfcc; border-radius: 10px; background: #f5f8f0; }
+.mos-admin .mos-mileage-summary > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 7px 18px; margin-bottom: 16px; }
+.mos-admin .mos-mileage-summary h4, .mos-admin .mos-mileage-preview h4 { font-size: .9375rem; line-height: 1.5; margin: 0; color: #35452d; }
+.mos-admin .mos-mileage-summary > header > span { font-size: .75rem; color: var(--admin-muted); }
+.mos-admin .mos-mileage-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 18px; margin: 0; }
+.mos-admin .mos-mileage-grid > div { min-width: 0; padding: 12px 0; border-top: 1px solid #dce5d3; }
+.mos-admin .mos-mileage-grid dt { font-size: .75rem; font-weight: 500; color: #5d6754; line-height: 1.45; margin: 0 0 5px; }
+.mos-admin .mos-mileage-grid dd { margin: 0; color: #303e29; font-size: 1rem; font-weight: 750; line-height: 1.5; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.mos-admin .mos-mileage-grid dd > span { font-size: .75rem; font-weight: 500; }
+.mos-admin .mos-mileage-grid .mos-mileage-total dd { color: #963f28; }
+.mos-admin .mos-mileage-summary > p, .mos-admin .mos-mileage-preview > p { margin: 12px 0 0; font-size: .75rem; color: var(--admin-muted); }
+.mos-admin form > .mos-mileage-preview { grid-column: 1 / -1; margin: 2px 0 0; }
+.mos-admin .mos-mileage-preview h4 { margin-bottom: 12px; }
 .mos-admin .mos-booking-details > summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 15px 25px; border-top: 1px solid var(--admin-line); font-size: .875rem; font-weight: 750; min-height: 52px; }
 .mos-admin .mos-booking-details > summary::after { content: "+"; font-size: 1.4rem; font-weight: 500; line-height: 1; }
 .mos-admin .mos-booking-details[open] > summary::after { content: "−"; }
@@ -142,10 +158,12 @@
   .mos-admin .mos-booking-detail-content { padding-inline: 16px; }
   .mos-admin .mos-detail-block form, .mos-admin .mos-finance-content form { grid-template-columns: minmax(0, 1fr); }
   .mos-admin .mos-archive-actions form { grid-template-columns: minmax(0, 1fr); }
+  .mos-admin .mos-mileage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
   .mos-admin .mos-admin-slots > summary span { display: block; margin: 4px 0 0; }
   .mos-admin .mos-slot-content { padding: 18px; }
 }
 @media (max-width: 420px) {
+  .mos-admin .mos-mileage-summary, .mos-admin .mos-mileage-preview { padding: 14px; }
   .mos-admin .mos-booking-header { flex-direction: column; }
   .mos-admin .mos-booking-state { flex-direction: row; align-items: center; flex-wrap: wrap; max-width: 100%; gap: 7px 12px; }
   .mos-admin .mos-booking-summary { grid-template-columns: minmax(0, 1fr); gap: 0; }

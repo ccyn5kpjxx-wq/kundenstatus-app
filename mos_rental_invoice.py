@@ -5,6 +5,7 @@ response is fenced durably and can only be followed by read-only reconciliation.
 """
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from decimal import Decimal
 from hashlib import sha256
 import hmac
 from io import BytesIO
@@ -35,6 +36,9 @@ def init_schema(db):
         invoice_sha256 TEXT NOT NULL, state TEXT NOT NULL,
         remote_id TEXT UNIQUE, voucher_number TEXT NOT NULL DEFAULT '',
         created_at TEXT NOT NULL, updated_at TEXT NOT NULL)''')
+    db.execute('''CREATE TABLE IF NOT EXISTS miet_checkout_invoice_mileage (
+        hold_id TEXT PRIMARY KEY, settlement_json TEXT NOT NULL,
+        settlement_sha256 TEXT NOT NULL, invoice_sha256 TEXT NOT NULL)''')
 
 
 def _json(value):
@@ -117,8 +121,12 @@ class LexwareRentalInvoices(LexwareShopInvoices):
         return info
 
 
-def build_invoice_payload(hold,quote,billing,*,now):
+def build_invoice_payload(hold,quote,billing,*,now,mileage):
+    from mos_mileage import calculate
     address=_address(billing)
+    if (not isinstance(mileage,dict) or any(type(value) is not int for value in mileage.values())
+            or calculate(quote,mileage.get('handover_km'),mileage.get('return_km'))!=mileage):
+        raise RentalInvoiceError('Kilometerabrechnung muss vor der Rechnung vollständig geprüft werden.')
     start=datetime.fromisoformat(quote['start_slot']);end=datetime.fromisoformat(quote['end_slot'])
     if (now.tzinfo is None or start.tzinfo is None or end.tzinfo is None or end<=start
             or type(quote.get('rental_cents')) is not int or quote['rental_cents']<=0):
@@ -130,11 +138,19 @@ def build_invoice_payload(hold,quote,billing,*,now):
     note=('Die rückzahlbare Kaution ist nicht Bestandteil des Rechnungsbetrags. '
           'Bereits geleistete Zahlungen sind bei der Abrechnung zu berücksichtigen; '
           'diese Rechnung ist kein zusätzlicher Zahlungsnachweis.')
-    return {'voucherDate':issue.isoformat(timespec='milliseconds'),'address':address,
-        'lineItems':[{'type':'custom','name':'Fahrzeugmiete '+quote['vehicle_name'],
+    lines=[{'type':'custom','name':'Fahrzeugmiete '+quote['vehicle_name'],
             'description':f"Mietzeitraum {start.astimezone(BERLIN):%d.%m.%Y %H:%M} bis {end.astimezone(BERLIN):%d.%m.%Y %H:%M}",
             'quantity':1,'unitName':'Miete','unitPrice':{'currency':'EUR',
-                'grossAmount':quote['rental_cents']/100,'taxRatePercentage':19},'discountPercentage':0}],
+                'grossAmount':quote['rental_cents']/100,'taxRatePercentage':19},'discountPercentage':0}]
+    if mileage['extra_km']:
+        lines.append({'type':'custom','name':'Mehrkilometer',
+            'description':f"Übergabe {mileage['handover_km']} km; Rückgabe {mileage['return_km']} km; "
+                f"{mileage['driven_km']} km gefahren, {mileage['included_km']} km vereinbart inklusive.",
+            'quantity':mileage['extra_km'],'unitName':'km','unitPrice':{'currency':'EUR',
+                'grossAmount':mileage['extra_km_cents']/100,'taxRatePercentage':19},'discountPercentage':0})
+    if sum(Decimal(str(row['unitPrice']['grossAmount']))*row['quantity'] for row in lines)*100!=mileage['total_cents']:
+        raise RentalInvoiceError('Rechnungsbetrag stimmt nicht mit der Kilometerabrechnung überein.')
+    return {'voucherDate':issue.isoformat(timespec='milliseconds'),'address':address,'lineItems':lines,
         'totalPrice':{'currency':'EUR'},'taxConditions':{'taxType':'gross'},
         'shippingConditions':{'shippingType':'serviceperiod',
             'shippingDate':start.isoformat(timespec='milliseconds'),'shippingEndDate':end.isoformat(timespec='milliseconds')},
@@ -161,6 +177,10 @@ class RentalInvoiceService:
         finally:db.close()
 
     def _booking(self,db,hold_id,*,lock=False):
+        if lock and self.p.USE_POSTGRES:
+            initial=db.execute('SELECT mietfahrzeug_id FROM miet_checkout_holds WHERE id=?',(hold_id,)).fetchone()
+            if initial:
+                db.execute('SELECT id FROM mietfahrzeuge WHERE id=? FOR UPDATE',(initial['mietfahrzeug_id'],)).fetchone()
         suffix=' FOR UPDATE' if lock and self.p.USE_POSTGRES else ''
         found=db.execute('SELECT * FROM miet_checkout_holds WHERE id=?'+suffix,(hold_id,)).fetchone()
         if not found:raise RentalInvoiceError('MOS-Buchung nicht gefunden.')
@@ -197,13 +217,45 @@ class RentalInvoiceService:
         if row['remote_id']:_uuid(row['remote_id'])
         return row
 
+    @staticmethod
+    def _settlement(db,hold,q):
+        from mos_mileage import settlement
+        try:return settlement(db,hold['id'],q,hold['mietvorgang_id'])
+        except ValueError as exc:raise RentalInvoiceError(str(exc)) from None
+
+    @staticmethod
+    def _stored_mileage(db,row,q):
+        audit=db.execute('SELECT * FROM miet_checkout_invoice_mileage WHERE hold_id=?',(row['hold_id'],)).fetchone()
+        if not audit:return None  # Existing invoices keep their original frozen amount.
+        from mos_mileage import calculate
+        try:
+            mileage=json.loads(audit['settlement_json'])
+            if (audit['invoice_sha256']!=row['invoice_sha256']
+                    or audit['settlement_sha256']!=_hash(audit['settlement_json'])
+                    or not isinstance(mileage,dict) or any(type(value) is not int for value in mileage.values())
+                    or calculate(q,mileage.get('handover_km'),mileage.get('return_km'))!=mileage):raise ValueError()
+        except (ValueError,TypeError,KeyError):
+            raise RentalInvoiceError('Gespeicherte Kilometerabrechnung oder Rechnungszuordnung muss geprüft werden.') from None
+        return mileage
+
     def context(self,hold_id):
         with self._db() as db:
             hold,q,contract,eligible=self._booking(db,hold_id)
             row=self._existing(db,hold)
+            mileage=None;mileage_error=None
+            if row:mileage=self._stored_mileage(db,row,q)
+            elif eligible:
+                try:mileage=self._settlement(db,hold,q)
+                except RentalInvoiceError as exc:mileage_error=str(exc)
+            lock_reason=(None if eligible else 'Für stornierte, offene oder ungeklärte Buchungen keine Mietrechnung erstellen.')
+            if not row and mileage_error:lock_reason=mileage_error;eligible=False
         billing=json.loads(row['invoice_json'])['address'] if row else {'name':contract['customer_name']}
+        total=(int(sum(Decimal(str(item['unitPrice']['grossAmount']))*Decimal(str(item['quantity']))
+                   for item in json.loads(row['invoice_json'])['lineItems'])*100) if row else
+               mileage['total_cents'] if mileage else None)
         return {'hold':hold,'quote':q,'contract':contract,'eligible':eligible,'invoice':row,
-                'billing':billing,'configured':self.adapter.configured()}
+                'billing':billing,'configured':self.adapter.configured(),'mileage':mileage,
+                'mileage_error':mileage_error,'lock_reason':lock_reason,'invoice_total_cents':total}
 
     def prepare(self,hold_id,billing):
         if not self.adapter.configured():raise RentalInvoiceError('Die Lexware-Verbindung ist nicht eingerichtet.')
@@ -212,14 +264,20 @@ class RentalInvoiceService:
             old=self._existing(db,hold)
             if old:return old  # No second POST, even if a browser changes the form.
             if not eligible:raise RentalInvoiceError('Für stornierte, offene oder ungeklärte Buchungen keine Mietrechnung erstellen.')
-            payload=build_invoice_payload(hold,q,billing,now=self.clock());frozen=_json(payload)
+            mileage=self._settlement(db,hold,q)
+            payload=build_invoice_payload(hold,q,billing,now=self.clock(),mileage=mileage);frozen=_json(payload)
             stamp=self.clock().isoformat()
             db.execute('''INSERT INTO miet_checkout_invoices
                 (hold_id,mietvorgang_id,source_sha256,invoice_json,invoice_sha256,state,created_at,updated_at)
                 VALUES (?,?,?,?,?,'preparing',?,?) RETURNING hold_id''',
                 (hold_id,hold['mietvorgang_id'],_hash(hold['payload']),frozen,_hash(frozen),stamp,stamp)).fetchone()
+            audit=_json(mileage)
+            db.execute('''INSERT INTO miet_checkout_invoice_mileage
+                (hold_id,settlement_json,settlement_sha256,invoice_sha256)
+                VALUES (?,?,?,?) RETURNING hold_id''',(hold_id,audit,_hash(audit),_hash(frozen))).fetchone()
         # This committed unique claim is the only permission to issue a POST.
         try:
+            self._assert_frozen_mileage(hold_id)
             remote_id=_uuid(self.adapter.create_invoice(payload,finalize=False))
             self._link(hold_id,remote_id)
             self._inspect(hold_id,remote_id,payload)
@@ -228,6 +286,16 @@ class RentalInvoiceService:
                 db.execute("UPDATE miet_checkout_invoices SET state='unknown',updated_at=? WHERE hold_id=? AND state='preparing'",
                            (self.clock().isoformat(),hold_id))
         return self.context(hold_id)['invoice']
+
+    def _assert_frozen_mileage(self,hold_id):
+        # Audit records are immutable in normal application flows. Recheck the
+        # committed source immediately before leaving the DB for provider I/O.
+        with self._db(write=True) as db:
+            hold,q,_,eligible=self._booking(db,hold_id,lock=True)
+            row=self._existing(db,hold)
+            frozen=self._stored_mileage(db,row,q)
+            if not eligible or frozen is None or self._settlement(db,hold,q)!=frozen:
+                raise RentalInvoiceError('Kilometer- oder Rückgabedaten wurden geändert; Rechnungsauftrag prüfen.')
 
     def _link(self,hold_id,remote_id):
         with self._db(write=True) as db:

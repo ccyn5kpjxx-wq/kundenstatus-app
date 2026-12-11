@@ -8549,6 +8549,7 @@ MOS_IMPORT_PROTECTED_TABLES = (
     "miet_checkout_booking_archives",
     "miet_checkout_admin_events",
     "miet_checkout_invoices",
+    "miet_checkout_invoice_mileage",
     "miet_checkout_holds",
     "miet_checkout_events",
     "miet_checkout_deposit_auths",

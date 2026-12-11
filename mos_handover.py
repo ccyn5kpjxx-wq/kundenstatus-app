@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 from mos_contract_delivery import _verified_row
 from mos_return import init_vehicle_schema, vehicle_blocked
+from mos_mileage import odometer
 
 
 def init_schema(db):
@@ -47,10 +48,10 @@ def record(db, service, hold_id, provider_intent=None, *, payment_evidence=None,
     prior = existing(db, hold_id)
     if prior:
         return prior
+    odometer_km = odometer(odometer_km, label='Übergabe')
     if (not all((receipt_confirmed, license_checked, fuel_full, condition_recorded))
             or not isinstance(operator_name, str) or not 2 <= len(operator_name.strip()) <= 100
-            or not isinstance(protocol_ref, str) or not 3 <= len(protocol_ref.strip()) <= 100
-            or type(odometer_km) is not int or not 0 <= odometer_km <= 2_000_000):
+            or not isinstance(protocol_ref, str) or not 3 <= len(protocol_ref.strip()) <= 100):
         raise ValueError('Übergabe: Empfang, Führerschein, Volltank, Zustand und Protokolldaten bestätigen.')
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None:

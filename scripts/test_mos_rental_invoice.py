@@ -4,6 +4,7 @@ from base64 import b64encode
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from datetime import datetime,timedelta,timezone
+from decimal import Decimal
 from functools import wraps
 from io import BytesIO
 import json
@@ -26,6 +27,8 @@ from PIL import Image,ImageDraw
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from mos_public_contract import presign_quote
+from mos_handover import init_schema as init_handover_schema
+from mos_return import init_schema as init_return_schema
 from mos_rental_invoice import (RentalInvoiceService,RentalInvoiceError,LexwareRentalInvoices,
     register_mos_rental_invoices,init_schema,build_invoice_payload)
 from shop_lexware_invoices import ShopLexwareError
@@ -45,7 +48,7 @@ class StubProvider:
             if query:raise AssertionError('No finalize query is permitted')
             key=str(uuid4());row=deepcopy(payload)
             row.update(id=key,voucherStatus='draft',voucherNumber='')
-            row['totalPrice']['totalGrossAmount']=sum(p['quantity']*p['unitPrice']['grossAmount'] for p in row['lineItems'])
+            row['totalPrice']['totalGrossAmount']=float(sum(Decimal(str(p['quantity']))*Decimal(str(p['unitPrice']['grossAmount'])) for p in row['lineItems']))
             self.rows[key]=row
             if self.lose_reply:raise ShopLexwareError('lexware_invoice_response_unavailable')
             return {'id':key}
@@ -81,6 +84,7 @@ class RentalInvoiceTests(unittest.TestCase):
             CREATE TABLE mietvorgaenge(id INTEGER PRIMARY KEY,mietfahrzeug_id INTEGER,status TEXT);
             CREATE TABLE miet_checkout_cancellations(id TEXT PRIMARY KEY);''')
         init_schema(con)
+        init_handover_schema(con);init_return_schema(con)
         image=Image.new('RGBA',(700,180),(255,255,255,0))
         ImageDraw.Draw(image).line([(30,110),(80,40),(130,120),(220,55)],fill=(20,30,40,255),width=5)
         output=BytesIO();image.save(output,'PNG');self.signature='data:image/png;base64,'+b64encode(output.getvalue()).decode()
@@ -94,8 +98,13 @@ class RentalInvoiceTests(unittest.TestCase):
             'deductible_cents':100000,'test_only':False}
         self.customer={'name':'Synthetischer Mietkunde','email':'synthetic@example.invalid'}
         self.payload={'customer':self.customer,'quote':presign_quote(self.quote,self.customer,self.signature)}
-        con.execute("INSERT INTO mietvorgaenge VALUES(11,3,'aktiv')")
+        con.execute("INSERT INTO mietvorgaenge VALUES(11,3,'zurueck')")
         con.execute("INSERT INTO miet_checkout_holds VALUES('hold-one',11,3,?,'confirmed','pi_synthetic')",(json.dumps(self.payload),))
+        con.execute('''INSERT INTO miet_checkout_handovers VALUES
+            ('hold-one',11,?,'Synthetic Operator',1000,'SYNTHETIC-HANDOVER',1,1,1,1)''',(self.now.isoformat(),))
+        con.execute('''INSERT INTO miet_checkout_returns VALUES
+            ('hold-one',11,?,?,'Synthetic Operator',2000,1,1,1,1,1,'SYNTHETIC-RETURN','',0,0)''',
+            ((self.now+timedelta(days=10)).isoformat(),(self.now+timedelta(days=10,minutes=1)).isoformat()))
         con.commit();con.close()
         self.address={'name':'Synthetischer Mietkunde','street':'Teststraße 1','zip':'74821','city':'Mosbach'}
 
@@ -108,6 +117,7 @@ class RentalInvoiceTests(unittest.TestCase):
         context=self.service.context('hold-one')
         self.assertEqual(context['quote']['rental_cents'],39000)
         self.assertEqual(context['billing']['name'],self.customer['name'])
+        self.assertEqual(context['mileage']['extra_km'],0);self.assertEqual(context['invoice_total_cents'],39000)
         self.assertIsNone(context['invoice']);self.assertEqual(self.provider.calls,[])
 
     def test_draft_excludes_deposit_is_unique_and_has_no_final_number(self):
@@ -119,6 +129,95 @@ class RentalInvoiceTests(unittest.TestCase):
         self.assertIn('Kaution',payload['remark']);self.assertNotIn('?finalize',self.provider.posts[0][3])
         again=self.service.prepare('hold-one',{**self.address,'name':'Must not change'})
         self.assertEqual(row['remote_id'],again['remote_id']);self.assertEqual(len(self.provider.posts),1)
+
+    def test_missing_handover_return_invalid_odometer_and_incomplete_return_block_before_claim(self):
+        cases=[("DELETE FROM miet_checkout_handovers",'Übergabe'),
+               ("DELETE FROM miet_checkout_returns",'Rückgabe'),
+               ("UPDATE miet_checkout_returns SET odometer_km=999",'Kilometer'),
+               ("UPDATE miet_checkout_returns SET odometer_km=2000.5",'Kilometer'),
+               ("UPDATE miet_checkout_returns SET mietvorgang_id=999",'Rückgabe'),
+               ("UPDATE mietvorgaenge SET status='aktiv'",'Rückgabe')]
+        for sql,label in cases:
+            with self.subTest(sql=sql):
+                db=self.portal.get_db()
+                try:
+                    db.execute('BEGIN');db.execute(sql)
+                    # Preserve a disposable fixture copy instead of committing
+                    # conflicting cases into each other's source records.
+                    snapshot='\n'.join(db.iterdump());db.rollback()
+                finally:db.close()
+                case_path=self.path.with_name('case.sqlite3')
+                if case_path.exists():case_path.unlink()
+                case=sqlite3.connect(case_path);case.executescript(snapshot);case.close()
+                def connect():
+                    db=sqlite3.connect(case_path);db.row_factory=sqlite3.Row;return db
+                service=RentalInvoiceService(SimpleNamespace(get_db=connect,USE_POSTGRES=False),self.adapter)
+                context=service.context('hold-one')
+                self.assertFalse(context['eligible']);self.assertTrue(context['mileage_error'])
+                with self.assertRaises((RentalInvoiceError,ValueError)):service.prepare('hold-one',self.address)
+                self.assertIsNone(service.context('hold-one')['invoice'])
+                self.assertEqual(self.provider.calls,[])
+
+    def test_excess_kilometers_add_exact_signed_unit_price_and_freeze_audit(self):
+        self.update('UPDATE miet_checkout_returns SET odometer_km=2700,extra_km_review_cents=5000')
+        self.portal.app=SimpleNamespace(config={'MOS_PUBLIC_BOOKING':{'extra_km_cents':999}})
+        row=self.service.prepare('hold-one',self.address)
+        self.assertEqual(row['state'],'draft')
+        lines=self.provider.posts[0][2]['lineItems']
+        self.assertEqual(len(lines),2)
+        self.assertEqual((lines[1]['quantity'],lines[1]['unitPrice']['grossAmount'],lines[1]['unitPrice']['taxRatePercentage']),(200,0.25,19))
+        self.assertIn('Übergabe 1000 km; Rückgabe 2700 km;',lines[1]['description'])
+        context=self.service.context('hold-one')
+        self.assertEqual(context['invoice_total_cents'],44000)
+        self.assertEqual(context['mileage']['extra_cents'],5000)
+        self.service.prepare('hold-one',self.address);self.assertEqual(len(self.provider.posts),1)
+
+    def test_fractional_unit_euros_keep_exact_integer_cent_total(self):
+        self.quote['extra_km_cents']=29
+        self.payload['quote']=presign_quote(self.quote,self.customer,self.signature)
+        self.update('UPDATE miet_checkout_holds SET payload=?',(json.dumps(self.payload),))
+        self.update('UPDATE miet_checkout_returns SET odometer_km=2517,extra_km_review_cents=493')
+        row=self.service.prepare('hold-one',self.address)
+        self.assertEqual(row['state'],'draft')
+        self.assertEqual(self.service.context('hold-one')['invoice_total_cents'],39493)
+        self.assertEqual(self.provider.posts[0][2]['lineItems'][1]['quantity'],17)
+
+    def test_inconsistent_return_charge_and_changed_source_after_claim_do_not_contact_provider(self):
+        self.update('UPDATE miet_checkout_returns SET odometer_km=2700')
+        with self.assertRaises((RentalInvoiceError,ValueError)):self.service.prepare('hold-one',self.address)
+        self.assertEqual(self.provider.calls,[])
+        self.update('UPDATE miet_checkout_returns SET odometer_km=2000')
+        check=self.service._assert_frozen_mileage
+        def changed(hold_id):
+            self.update('UPDATE miet_checkout_returns SET odometer_km=2100')
+            return check(hold_id)
+        with patch.object(self.service,'_assert_frozen_mileage',side_effect=changed):
+            row=self.service.prepare('hold-one',self.address)
+        self.assertEqual(row['state'],'unknown');self.assertEqual(self.provider.calls,[])
+
+    def test_existing_invoice_keeps_frozen_mileage_when_later_records_change(self):
+        row=self.service.prepare('hold-one',self.address)
+        self.update('UPDATE miet_checkout_returns SET odometer_km=2700,extra_km_review_cents=5000')
+        context=self.service.context('hold-one')
+        self.assertEqual(context['mileage']['return_km'],2000)
+        self.assertEqual(context['invoice_total_cents'],39000)
+        self.assertEqual(self.service.prepare('hold-one',self.address)['remote_id'],row['remote_id'])
+        self.assertEqual(len(self.provider.posts),1)
+
+    def test_legacy_invoice_without_mileage_audit_stays_recoverable_and_printable(self):
+        row=self.service.prepare('hold-one',self.address)
+        self.update('DELETE FROM miet_checkout_invoice_mileage')
+        self.update('DELETE FROM miet_checkout_handovers');self.update('DELETE FROM miet_checkout_returns')
+        self.update("UPDATE mietvorgaenge SET status='aktiv'")
+        context=self.service.context('hold-one')
+        self.assertIsNone(context['mileage']);self.assertEqual(context['invoice_total_cents'],39000)
+        self.assertEqual(self.service.prepare('hold-one',self.address)['remote_id'],row['remote_id'])
+        self.assertEqual(self.service.refresh('hold-one')['state'],'draft')
+        self.provider.rows[row['remote_id']].update(voucherStatus='open',voucherNumber='RE-LEGACY-11')
+        with patch('werkstatt_buero_anbindung.read_official_lexware_file',return_value=b'%PDF-1.7 old original\n%%EOF'),\
+                patch('werkstatt_rechnungsquelle._throttle'):
+            self.assertEqual(self.service.pdf('hold-one')[1],'Rechnung-RE-LEGACY-11.pdf')
+        self.assertEqual(len(self.provider.posts),1)
 
     def test_missing_address_never_claims_or_posts(self):
         for changes in ({'street':''},{'zip':'123'},{'name':'Injection\nHeader'},{'countryCode':'US'}):
@@ -168,7 +267,7 @@ class RentalInvoiceTests(unittest.TestCase):
 
     def existing_remote(self,*,gross=390):
         context=self.service.context('hold-one')
-        payload=build_invoice_payload(context['hold'],context['quote'],self.address,now=self.now)
+        payload=build_invoice_payload(context['hold'],context['quote'],self.address,now=self.now,mileage=context['mileage'])
         remote_id=str(uuid4());raw=deepcopy(payload)
         raw.update(id=remote_id,voucherStatus='draft',voucherNumber='')
         raw['totalPrice']['totalGrossAmount']=gross
@@ -236,7 +335,7 @@ class RentalInvoiceTests(unittest.TestCase):
 
     def test_actual_postgres_adapter_preserves_natural_key_insert(self):
         self.service.prepare('hold-one',self.address)
-        sql=next(text for text in self.statements if text.lstrip().startswith('INSERT INTO miet_checkout_invoices'))
+        inserts=[text for text in self.statements if text.lstrip().startswith(('INSERT INTO miet_checkout_invoices','INSERT INTO miet_checkout_invoice_mileage'))]
         parsed=ast.parse((ROOT/'app.py').read_text(encoding='utf-8-sig'))
         names={'PostgresCursor','PostgresConnection','get_insert_table_name','convert_sqlite_sql_to_postgres'}
         selected=[node for node in parsed.body if isinstance(node,(ast.ClassDef,ast.FunctionDef)) and node.name in names]
@@ -249,8 +348,10 @@ class RentalInvoiceTests(unittest.TestCase):
             def __exit__(self,*_):return False
             def execute(self,query,params):statements.append(query)
             def fetchall(self):return []
-        namespace['PostgresConnection'](SimpleNamespace(cursor=Cursor)).execute(sql)
-        self.assertIn('RETURNING hold_id',statements[0]);self.assertNotIn('RETURNING id',statements[0])
+        self.assertEqual(len(inserts),2)
+        for sql in inserts:namespace['PostgresConnection'](SimpleNamespace(cursor=Cursor)).execute(sql)
+        for statement in statements:
+            self.assertIn('RETURNING hold_id',statement);self.assertNotIn('RETURNING id',statement)
 
     def web(self):
         app=Flask(__name__,template_folder=str(ROOT/'templates'),static_folder=str(ROOT/'static'))
@@ -296,6 +397,17 @@ class RentalInvoiceTests(unittest.TestCase):
         self.assertIn('Bitte denselben Entwurf in Lexware prüfen und fertigstellen.',response.get_data(as_text=True))
         self.assertEqual(response.headers['Cache-Control'],'private, no-store, max-age=0')
         self.assertEqual(len(self.provider.posts),1)
+
+    def test_missing_return_page_shows_one_actionable_error_and_no_create_form(self):
+        _,client=self.web();self.update('DELETE FROM miet_checkout_returns')
+        url='/mieten/admin/hold-one/rechnung'
+        for response in (client.get(url),client.post(url+'/erstellen',data={**self.address,
+                'csrf_token':'synthetic-csrf','reviewed':'yes'})):
+            text=response.get_data(as_text=True)
+            self.assertEqual(text.count('fehlt das Rückgabeprotokoll mit Kilometerstand.'),1)
+            self.assertIn('Rechnung erst nach dokumentierter Rückgabe möglich.',text)
+            self.assertNotIn('<button>Rechnungsentwurf erstellen</button>',text)
+        self.assertEqual(self.provider.calls,[])
 
 
 if __name__=='__main__':unittest.main()

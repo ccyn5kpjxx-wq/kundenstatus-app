@@ -7,6 +7,7 @@ never charges a card, captures a deposit, or creates a customer invoice.
 from datetime import datetime, timedelta, timezone
 import json
 from zoneinfo import ZoneInfo
+from mos_mileage import calculate, odometer
 
 
 BERLIN = ZoneInfo('Europe/Berlin')
@@ -271,6 +272,7 @@ def record(db, hold_id, *, returned_at, operator_name, odometer_km,
     prior = existing(db, hold_id)
     if prior:
         return prior
+    odometer_km = odometer(odometer_km, label='Rückgabe')
     now = now or datetime.now(timezone.utc)
     if (not isinstance(returned_at, datetime) or returned_at.tzinfo is None
             or now.tzinfo is None or returned_at > now):
@@ -279,7 +281,6 @@ def record(db, hold_id, *, returned_at, operator_name, odometer_km,
     protocol_ref = protocol_ref.strip() if isinstance(protocol_ref, str) else ''
     note = note.strip() if isinstance(note, str) else ''
     if (not 2 <= len(operator_name) <= 100 or not 3 <= len(protocol_ref) <= 100
-            or type(odometer_km) is not int or not 0 <= odometer_km <= 2_000_000
             or type(fuel_full) is not bool or type(condition_recorded) is not bool
             or type(damage_free) is not bool or type(charges_resolved) is not bool
             or type(no_objection) is not bool or not condition_recorded
@@ -298,23 +299,24 @@ def record(db, hold_id, *, returned_at, operator_name, odometer_km,
                         (hold['mietvorgang_id'],)).fetchone()
     if (not handover or handover['mietvorgang_id'] != hold['mietvorgang_id']
             or not rental or rental['mietfahrzeug_id'] != hold['mietfahrzeug_id']
-            or rental['status'] != 'aktiv' or rental['rueckgabe_datum']
-            or returned_at < datetime.fromisoformat(handover['handed_at'])
-            or odometer_km < handover['odometer_km']):
+            or rental['status'] != 'aktiv' or rental['rueckgabe_datum']):
+        raise ValueError('Schlüsselübergabe, aktive Miete und Rückgabe-Kilometerstand prüfen.')
+    handover_km = odometer(handover['odometer_km'], label='Übergabe')
+    try:
+        handed_at = datetime.fromisoformat(handover['handed_at'])
+        if handed_at.tzinfo is None:
+            raise ValueError()
+    except (ValueError, TypeError) as exc:
+        raise ValueError('Zeitpunkt der Schlüsselübergabe im Protokoll prüfen.') from exc
+    if returned_at < handed_at or odometer_km < handover_km:
         raise ValueError('Schlüsselübergabe, aktive Miete und Rückgabe-Kilometerstand prüfen.')
     try:
         end = datetime.fromisoformat(quote['end_slot'])
         daily_cents = quote['daily_cents']
-        included_km = quote['included_km']
-        extra_km_cents = quote['extra_km_cents']
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError('Vereinbarter Rückgabetermin oder Tarif fehlt im Vertrag.') from exc
-    if (type(included_km) is not int or included_km < 0
-            or type(extra_km_cents) is not int or extra_km_cents < 0):
-        raise ValueError('Kilometertarif fehlt im Vertrag.')
     late = late_review_cents(end, returned_at, daily_cents)
-    excess_km = max(0, odometer_km - handover['odometer_km'] - included_km)
-    extra_km = excess_km * extra_km_cents
+    extra_km = calculate(quote, handover_km, odometer_km)['extra_cents']
     if no_objection and (late or extra_km) and (not charges_resolved or len(note) < 3):
         raise ValueError('Zeit- oder Kilometerüberschreitung vor unbeanstandeter Freigabe belegen und erledigen.')
     recorded_at = now.astimezone(timezone.utc).isoformat()

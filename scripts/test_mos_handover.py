@@ -95,6 +95,17 @@ class HandoverTests(unittest.TestCase):
         self.assertEqual(second['operator_name'], 'Test Person')
         self.assertEqual(self.db.execute('SELECT COUNT(*) FROM miet_checkout_handovers').fetchone()[0], 1)
 
+    def test_missing_blank_fractional_or_noninteger_odometer_is_not_recorded(self):
+        for value in (None, '', '12345', 12345.5, True, -1, 2000001):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'Kilometerstand'):
+                self.handover(odometer_km=value)
+            self.assertEqual(self.db.execute('SELECT COUNT(*) FROM miet_checkout_handovers').fetchone()[0], 0)
+
+    def test_explicit_zero_is_a_valid_reading_and_replay_preserves_it(self):
+        first = self.handover(odometer_km=0)
+        self.assertEqual(first['odometer_km'], 0)
+        self.assertEqual(self.handover(odometer_km=None), first)
+
     def test_admin_no_show_cannot_cancel_after_handover(self):
         self.handover()
 

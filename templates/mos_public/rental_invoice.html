@@ -8,8 +8,18 @@
   <p>{{ contract.customer_name }} · {{ quote.vehicle_name }}</p>
   <p>{{ quote.start_slot|mos_slot }} bis {{ quote.end_slot|mos_slot }}</p>
   <p><strong>Mietpreis einschließlich 19 % MwSt.: {{ '%.2f'|format(quote.rental_cents/100)|replace('.', ',') }} €</strong></p>
+  {% if mileage %}
+  <dl aria-label="Kilometerabrechnung">
+    <dt>Kilometerstand bei Übergabe</dt><dd>{{ mileage.handover_km }} km</dd>
+    <dt>Kilometerstand bei Rückgabe</dt><dd>{{ mileage.return_km }} km</dd>
+    <dt>Gefahren</dt><dd>{{ mileage.driven_km }} km</dd>
+    <dt>Vereinbart inklusive</dt><dd>{{ mileage.included_km }} km</dd>
+    <dt>Mehrkilometer</dt><dd>{{ mileage.extra_km }} km × {{ '%.2f'|format(mileage.extra_km_cents/100)|replace('.', ',') }} € = {{ '%.2f'|format(mileage.extra_cents/100)|replace('.', ',') }} € einschließlich 19 % MwSt.</dd>
+  </dl>
+  {% elif invoice %}<p>Dieser vorhandene Beleg behält seinen gespeicherten Rechnungsbetrag. Es wird keine neue Kilometerabrechnung in den bestehenden Entwurf übernommen.</p>{% endif %}
+  {% if invoice_total_cents is not none %}<p><strong>Rechnungsbetrag einschließlich 19 % MwSt.: {{ '%.2f'|format(invoice_total_cents/100)|replace('.', ',') }} €</strong></p>{% endif %}
   <p>Die rückzahlbare Kaution von {{ '%.2f'|format(quote.deposit_cents/100)|replace('.', ',') }} € gehört nicht zum Rechnungsbetrag. Zahlungsbelege bleiben getrennt.</p>
-  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if error and error != mileage_error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   {% if invoice %}
     {% if invoice.state == 'ready' %}
       <p><strong>Rechnung {{ invoice.voucher_number }}</strong> ist in Lexware fertiggestellt.</p>
@@ -23,11 +33,11 @@
     <form method="post" action="{{ url_for('mos_rental_invoice.refresh',hold_id=hold.id) }}">{{ csrf_field()|safe }}<button class="secondary">Rechnungsstatus abgleichen</button></form>
     {% if invoice.remote_id %}<p><a class="button secondary" href="{{ url_for('mos_rental_invoice.print_invoice',hold_id=hold.id) }}" target="_blank" rel="noopener">Rechnung ausdrucken</a></p><p>Das Original-PDF öffnet sich, sobald dieser Beleg in Lexware fertiggestellt ist. Drucken Sie es über die Druckfunktion des PDF-Fensters.</p>{% endif %}
   {% elif not eligible %}
-    <p class="error">Für eine offene, stornierte oder ungeklärte Buchung kann hier keine Mietrechnung vorbereitet werden.</p>
+    <p class="error" role="alert">{% if mileage_error %}<strong>Rechnung erst nach dokumentierter Rückgabe möglich.</strong> {{ mileage_error }}{% else %}{{ lock_reason or 'Rechnung erst nach dokumentierter Übergabe und Rückgabe mit gültigen Kilometerständen vorbereiten.' }}{% endif %}</p>
   {% elif not configured %}
     <p class="error">Die Lexware-Verbindung ist noch nicht eingerichtet.</p>
   {% else %}
-    <p>Prüfen Sie die Rechnungsanschrift. Der Mietpreis wird aus dem unterschriebenen Vertrag übernommen. Erst Ihr Klick erstellt einen Entwurf in Lexware. Es wird keine E-Mail versendet.</p>
+    <p>Prüfen Sie Rechnungsanschrift und Kilometerabrechnung. Mietpreis, Inklusivkilometer und Mehrkilometertarif stammen aus dem unterschriebenen Vertrag. Erst Ihr Klick erstellt einen Entwurf in Lexware. Es wird keine E-Mail versendet.</p>
     <form method="post" action="{{ url_for('mos_rental_invoice.create',hold_id=hold.id) }}">
       {{ csrf_field()|safe }}
       <label>Name / Firma<input name="name" value="{{ billing.name|default('') }}" required maxlength="150" autocomplete="organization"></label>
@@ -35,7 +45,7 @@
       <label>Postleitzahl<input name="zip" value="{{ billing.zip|default('') }}" required pattern="[0-9]{5}" maxlength="5" inputmode="numeric" autocomplete="postal-code"></label>
       <label>Ort<input name="city" value="{{ billing.city|default('') }}" required maxlength="100" autocomplete="address-level2"></label>
       <p>Land: Deutschland</p>
-      <label><input type="checkbox" name="reviewed" value="yes" required> Empfänger und Mietpreis geprüft. Für diesen Mietvorgang wurde noch keine Rechnung anderweitig erstellt.</label>
+      <label><input type="checkbox" name="reviewed" value="yes" required> Empfänger, Kilometerabrechnung und Rechnungsbetrag geprüft. Für diesen Mietvorgang wurde noch keine Rechnung anderweitig erstellt.</label>
       <button>Rechnungsentwurf erstellen</button>
     </form>
   {% endif %}

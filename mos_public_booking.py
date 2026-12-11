@@ -29,6 +29,7 @@ import mos_site_handoff
 from mietwagen_checkout import deferred_deposit_quote, deposit_authorization_opens, deposit_authorization_due
 from werkstatt_kontakt import BUSINESS_ADDRESS as WORKSHOP_ADDRESS, public_workshop_contact
 from mos_customer_contact import CONTACT_POLICY, validate_customer_contact, latest_birthdate
+from mos_mileage import parse_odometer, settlement as mileage_settlement
 from mos_admin_records import customer_contact, archive_state, archive_booking, save_contact
 
 from mos_booking.fleet import LISTINGS, matches_listing_model, public_vehicle_identifier, valid_booking_fleet
@@ -782,8 +783,12 @@ def register(portal):
                 delivery.status AS contract_delivery_status,delivery.enqueued_at AS contract_enqueued_at,
                 delivery.accepted_at AS contract_accepted_at,
                 handover.handed_at AS handed_at, handover.operator_name AS handover_operator,
+                handover.odometer_km AS handover_odometer_km,
                 rental.status AS rental_status,
                 ret.returned_at AS returned_at,ret.no_objection AS return_no_objection,
+                ret.odometer_km AS return_odometer_km,
+                EXISTS (SELECT 1 FROM miet_checkout_invoices invoice
+                    WHERE invoice.hold_id=h.id OR invoice.mietvorgang_id=h.mietvorgang_id) AS invoice_existing,
                 ret.late_review_cents AS late_review_cents,
                 ret.extra_km_review_cents AS extra_km_review_cents,
                 clearance.cleared_at AS return_cleared_at,
@@ -810,7 +815,12 @@ def register(portal):
                 holds=[dict(r) for r in db.execute(sql+' WHERE '+archive_filter+' ORDER BY h.expires_at DESC LIMIT 100').fetchall()]
             archive_count=db.execute('SELECT COUNT(*) AS n FROM miet_checkout_booking_archives WHERE restored_at IS NULL').fetchone()['n']
             for h in holds:
-                h['customer']=customer_contact(db,h,json.loads(h['payload']))
+                payload=json.loads(h['payload'])
+                h['customer']=customer_contact(db,h,payload)
+                h['mileage']=None
+                h['mileage_error']=''
+                try:h['mileage']=mileage_settlement(db,h['id'],payload['quote'],h['mietvorgang_id'])
+                except ValueError as exc:h['mileage_error']=str(exc)
                 h.update(archive_state(db,h))
                 h['rental_id']=h.get('mietvorgang_id')
                 h['rental_reference']='M-'+str(h['rental_id']) if h['rental_id'] else ''
@@ -1002,8 +1012,7 @@ def register(portal):
             current_contact=customer_contact(db,h,json.loads(h['payload']))
         finally:db.close()
         validate_customer_contact(current_contact.get('phone'),current_contact.get('geburtsdatum'),q['start_slot'])
-        try:odometer=int(request.form.get('odometer_km',''))
-        except (TypeError,ValueError):raise ValueError('Kilometerstand als ganze Zahl eingeben.') from None
+        odometer=parse_odometer(request.form.get('odometer_km'),label='Übergabe')
         attestations={name:request.form.get(name)=='yes' for name in
                       ('receipt_confirmed','license_checked','fuel_full','condition_recorded')}
         if not all(attestations.values()):
@@ -1036,8 +1045,7 @@ def register(portal):
             raise ValueError('Nur bestätigte echte MOS-Buchungen können zurückgegeben werden.')
         returned_at=datetime.fromisoformat(local_slot_to_iso(
             request.form.get('returned_at',''),require_future=False))
-        try:odometer=int(request.form.get('odometer_km',''))
-        except (TypeError,ValueError):raise ValueError('Rückgabe-Kilometerstand als ganze Zahl eingeben.') from None
+        odometer=parse_odometer(request.form.get('odometer_km'),label='Rückgabe')
         with state['service'].locked(h['mietfahrzeug_id']) as (db,_):
             record_return(db,hold_id,returned_at=returned_at,
                           operator_name=request.form.get('operator_name',''),

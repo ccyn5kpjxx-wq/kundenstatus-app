@@ -32,7 +32,7 @@ class ReturnTests(unittest.TestCase):
         self.now = self.returned + timedelta(minutes=5)
         quote = {'test_only': False, 'start_slot': self.start.isoformat(),
                  'end_slot': self.end.isoformat(), 'daily_cents': 4900,
-                 'included_km': 450, 'extra_km_cents': 25}
+                 'rental_cents': 14700, 'included_km': 450, 'extra_km_cents': 25}
         self.db.execute('''CREATE TABLE miet_checkout_holds
             (id TEXT PRIMARY KEY,mietvorgang_id INTEGER,mietfahrzeug_id INTEGER,
              status TEXT,payload TEXT)''')
@@ -108,6 +108,26 @@ class ReturnTests(unittest.TestCase):
         self.assertEqual(record_clearance(self.db,'h1',**{**arguments,'note':'Changed'})['note'],
                          arguments['note'])
         self.assertEqual(existing_clearance(self.db,'h1')['operator_name'],'Test Person')
+
+    def test_missing_blank_fractional_or_noninteger_return_odometer_is_not_recorded(self):
+        for value in (None, '', '12010', 12010.5, True, -1, 2000001):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'Kilometerstand'):
+                self.returned_record(odometer_km=value)
+            self.assertIsNone(existing(self.db, 'h1'))
+
+    def test_explicit_zero_can_be_recorded_and_replay_cannot_replace_it(self):
+        self.db.execute('UPDATE miet_checkout_handovers SET odometer_km=0')
+        first = self.returned_record(odometer_km=0)
+        self.assertEqual(first['odometer_km'], 0)
+        self.assertEqual(first['extra_km_review_cents'], 0)
+        self.assertEqual(self.returned_record(odometer_km=None), first)
+
+    def test_invalid_existing_handover_reading_requires_review_before_return(self):
+        for value in (None, 12000.5):
+            self.db.execute('UPDATE miet_checkout_handovers SET odometer_km=?', (value,))
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'Übergabe'):
+                self.returned_record()
+            self.assertIsNone(existing(self.db, 'h1'))
 
     def test_disputed_vehicle_needs_separate_immutable_workshop_release(self):
         self.returned_record(fuel_full=False,damage_free=False,no_objection=False,
