@@ -1,0 +1,10 @@
+<section class="mos-damage-signature" data-damage-signature>
+  <h4>Aktuelle Vorschäden als Vertragsanlage bestätigen</h4>
+  <p>Der Fahrzeugzustand unterscheidet sich vom bereits unterschriebenen Vertrag. {{ h.customer.name }} prüft die oben aufgeführten Vorschäden und unterschreibt diese Vertragsanlage neu. Der ursprüngliche Vertrag bleibt unverändert.</p>
+  <input type="hidden" name="damage_signature_data" data-damage-signature-data>
+  <label for="damage-pad-{{ h.id }}">Unterschrift des Kunden für die aktuelle Vorschädenliste</label>
+  <canvas id="damage-pad-{{ h.id }}" width="700" height="180" data-damage-pad aria-label="Kundenunterschrift für Vorschäden">Alternativ kann unten eine gezeichnete PNG-Unterschrift ausgewählt werden.</canvas>
+  <button class="secondary" type="button" data-damage-clear>Unterschrift neu zeichnen</button>
+  <label>Alternativ eine gezeichnete PNG-Unterschrift auswählen<input type="file" accept="image/png" data-damage-file></label>
+  <p class="error" role="alert" tabindex="-1" data-damage-signature-error hidden></p>
+</section>

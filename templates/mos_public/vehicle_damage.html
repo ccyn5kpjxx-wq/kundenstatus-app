@@ -1,0 +1,23 @@
+{% extends 'mos_public/base.html' %}
+{% block title %}Fahrzeugakte und Vorschäden{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='mos-portal/admin.css') }}">{% endblock %}
+{% block content %}
+<section class="card mos-vehicle-damage-page">
+  <p><a href="{{ url_for('admin_mietfahrzeuge', _anchor='fahrzeug-' ~ vehicle.id) }}">Zurück zu Mietfahrzeuge</a></p>
+  <p class="mos-admin-eyebrow">Fahrzeugakte · Schäden und Reparaturen</p>
+  <h1>{{ vehicle.bezeichnung or vehicle.kennzeichen }}</h1><p>{{ vehicle.kennzeichen }}</p>
+  {% for category,message in get_flashed_messages(with_categories=true) %}<p role="status" class="{{ 'error' if category == 'warning' else '' }}">{{ message }}</p>{% endfor %}
+  <p>Offene Schäden erscheinen bei den nächsten Buchungen und in neuen Mietverträgen. Bereits unterschriebene Dokumente behalten ihren damaligen Stand.</p>
+  <h2>Offene Vorschäden</h2>
+  {% set opened=namespace(count=0) %}
+  {% for d in records %}{% if not d.resolved_at %}{% set opened.count=opened.count+1 %}
+  <article class="mos-damage-item"><h3>{{ d.position }}</h3><p class="mos-damage-description">{{ d.description }}</p><p class="mos-field-help">Erfasst: {{ d.recorded_at }} · {{ d.operator_name }}</p>
+    <details><summary>Behebung dokumentieren</summary><form method="post" action="{{ url_for('mos_vehicle_damages.resolve', vehicle_id=vehicle.id, damage_id=d.id) }}">{{ csrf_field()|safe }}<label>Prüfende Person<input name="operator_name" required minlength="2" maxlength="100"></label><label>Reparaturbeleg oder Beschreibung der Behebung<textarea name="note" required minlength="5" maxlength="1000"></textarea></label><label><input type="checkbox" name="repaired" value="yes" required> Der Schaden wurde tatsächlich behoben und geprüft.</label><button class="secondary">Als behoben dokumentieren</button></form></details>
+  </article>{% endif %}{% endfor %}
+  {% if opened.count == 0 %}<p>Keine offenen Schäden dokumentiert.</p>{% endif %}
+  <details class="mos-damage-add"><summary>Neuen Fahrzeugschaden erfassen</summary><form method="post" action="{{ url_for('mos_vehicle_damages.add', vehicle_id=vehicle.id) }}">{{ csrf_field()|safe }}<input type="hidden" name="request_id" value="{{ damage_form_key }}"><label>Position am Fahrzeug<input name="position" required minlength="2" maxlength="120" placeholder="z. B. Stoßfänger hinten links"></label><label>Beschreibung<textarea name="description" required minlength="5" maxlength="1000" placeholder="Art und Ausmaß des Schadens beschreiben"></textarea></label><label>Erfassende Person<input name="operator_name" required minlength="2" maxlength="100"></label><button>Schaden am Fahrzeug speichern</button></form></details>
+  <h2>Behobene Schäden</h2><p>Diese Einträge bleiben in der Fahrzeughistorie und werden nicht als offene Vorschäden in neue Verträge übernommen.</p>
+  {% set closed=namespace(count=0) %}{% for d in records %}{% if d.resolved_at %}{% set closed.count=closed.count+1 %}<article class="mos-damage-item"><h3>{{ d.position }}</h3><p class="mos-damage-description">{{ d.description }}</p><p>Behoben: {{ d.resolved_at }} · {{ d.resolved_by|default('') }}</p><p>{{ d.resolution_note|default('') }}</p></article>{% endif %}{% endfor %}
+  {% if closed.count == 0 %}<p>Noch keine Behebungen dokumentiert.</p>{% endif %}
+</section>
+{% endblock %}

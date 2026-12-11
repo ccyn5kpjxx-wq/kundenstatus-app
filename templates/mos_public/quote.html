@@ -62,6 +62,15 @@
     </div>
   </div>
 
+  {% if q.vehicle_damage_policy|default('') == 'vehicle_damage_v1' %}
+  <section class="card" aria-labelledby="previous-damage-title">
+    <h2 id="previous-damage-title">Dokumentierte Vorschäden</h2>
+    {% for damage in q.previous_damage_snapshot %}
+      <p style="white-space:pre-line;"><strong>{{ damage.position }}</strong><br>{{ damage.description }}</p>
+    {% else %}<p>Für dieses Fahrzeug sind keine Vorschäden dokumentiert. Dies ist keine Zusicherung der Schadenfreiheit.</p>{% endfor %}
+    <p class="small muted">Bitte prüfe diese Fahrzeugangaben vor deiner Unterschrift. Sie dokumentieren den Zustand und begründen keine Haftungszuweisung oder zusätzliche Zahlung. Den aktuellen Stand prüfen wir bei der persönlichen Übergabe erneut.</p>
+  </section>
+  {% endif %}
   <div class="card quote-policies">
     <h2>Kaution und Mietbedingungen</h2>
     {% if onsite %}

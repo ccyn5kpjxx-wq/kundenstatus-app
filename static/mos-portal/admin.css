@@ -174,3 +174,12 @@
   .mos-admin .mos-admin-nav, .mos-admin .mos-admin-filters, .mos-admin .mos-admin-slots { display: none; }
   .mos-admin .mos-booking { break-inside: avoid; }
 }
+.mos-damage-panel,.mos-damage-signature{margin:18px 0;padding:18px;border:1px solid #d5dad0;border-radius:12px;background:#f5f7f0}
+.mos-damage-panel header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.mos-damage-panel h4,.mos-damage-signature h4{margin:0 0 8px}
+.mos-damage-item{padding:14px 0;border-top:1px solid #d5dad0}
+.mos-damage-description{white-space:pre-wrap;overflow-wrap:anywhere}
+.mos-damage-add{margin-top:14px}
+.mos-damage-panel textarea,.mos-vehicle-damage-page textarea{display:block;width:100%;min-height:84px;box-sizing:border-box;resize:vertical;border:1px solid #aeb8a9;border-radius:8px;padding:12px;font:inherit}
+.mos-damage-signature canvas{display:block;max-width:100%;width:700px;height:auto;touch-action:none;border:1px solid #83947b;border-radius:8px;background:#fff;margin:8px 0}
+.mos-damage-signature input[type=file]{max-width:100%}

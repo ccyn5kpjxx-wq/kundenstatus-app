@@ -37,7 +37,7 @@ def record(db, service, hold_id, provider_intent=None, *, payment_evidence=None,
            operator_name, odometer_km,
            protocol_ref, receipt_confirmed, license_checked, fuel_full,
            condition_recorded, onsite_rent_received=False, onsite_deposit_received=False,
-           onsite_receipt_ref='', now=None):
+           onsite_receipt_ref='', damage_handover=None, now=None):
     """Fail closed, then persist once; caller must hold the vehicle DB lock.
 
     ``provider_intent`` is the freshly retrieved Stripe authorization for the
@@ -63,6 +63,10 @@ def record(db, service, hold_id, provider_intent=None, *, payment_evidence=None,
     if not hold or row['cancellation_id'] or row['status'] != 'sent' or not row['accepted_at']:
         raise ValueError('Übergabe gesperrt: Vertragskopie oder Buchungsstatus muss geprüft werden.')
     quote = json.loads(hold['payload'])['quote']
+    if damage_handover is not None or 'vehicle_damage_policy' in quote:
+        from mos_vehicle_damage import validate_handover_damage
+        validate_handover_damage(db, dict(hold), quote, damage_handover,
+                                 odometer_km=odometer_km, operator_name=operator_name, now=now)
     from mietwagen_checkout import is_long_rental_paid_deposit, is_onsite_quote, validate_onsite_quote
     onsite = is_onsite_quote(quote)
     paid_deposit = is_long_rental_paid_deposit(quote)
@@ -148,6 +152,15 @@ def record(db, service, hold_id, provider_intent=None, *, payment_evidence=None,
         VALUES (?,?,?,?,?,?,1,1,1,1) RETURNING hold_id''',
         (hold_id, hold['mietvorgang_id'], now.isoformat(), operator_name.strip(),
          odometer_km, protocol_ref.strip()))
+    if damage_handover is not None:
+        from base64 import b64decode
+        from mos_vehicle_damage import persist_handover_damage
+        from mos_damage_document import render_handover_damage_pdf
+        signature = (b64decode(damage_handover['signature_png_base64'], validate=True)
+                     if damage_handover.get('needs_signature') else None)
+        damage_pdf = render_handover_damage_pdf(damage_handover, signature)
+        persist_handover_damage(db, hold_id, rental_id=hold['mietvorgang_id'],
+                               payload=damage_handover, pdf_bytes=damage_pdf)
     return existing(db, hold_id)
 
 

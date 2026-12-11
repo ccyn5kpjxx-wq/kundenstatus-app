@@ -124,6 +124,13 @@ def snapshot(payload):
         contract['customer_contact_policy'] = CONTACT_POLICY
         contract['customer_phone'] = contact['telefon']
         contract['customer_birthdate'] = contact['geburtsdatum']
+    if 'vehicle_damage_policy' in q or 'previous_damage_snapshot' in q:
+        from mos_vehicle_damage import POLICY, normalize_snapshot
+        damage = normalize_snapshot(q.get('previous_damage_snapshot'))
+        if q.get('vehicle_damage_policy') != POLICY or damage != q.get('previous_damage_snapshot'):
+            raise ValueError('Die dokumentierten Vorschäden müssen vor der Unterschrift erneut geprüft werden.')
+        contract['vehicle_damage_policy'] = POLICY
+        contract['previous_damage_snapshot'] = damage
     return contract
 
 
@@ -272,7 +279,12 @@ def render_pdf(contract, signed_at, signature, document_hash, signature_record_h
     table.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP'), ('ROWBACKGROUNDS', (0, 0), (-1, -1), [colors.white, colors.HexColor('#f5f3ee')]),
                                ('LEFTPADDING', (0, 0), (-1, -1), 7), ('RIGHTPADDING', (0, 0), (-1, -1), 7),
                                ('TOPPADDING', (0, 0), (-1, -1), 4), ('BOTTOMPADDING', (0, 0), (-1, -1), 4)]))
-    story += [table, para('Vereinbarte Mietbedingungen', 'MOSSection'),
+    story.append(table)
+    if 'vehicle_damage_policy' in contract:
+        from mos_damage_document import damage_flowables
+        story += damage_flowables(contract['previous_damage_snapshot'], heading_style=styles['MOSSection'],
+                                  body_style=styles['MOSBody'], small_style=styles['MOSSmall'])
+    story += [para('Vereinbarte Mietbedingungen', 'MOSSection'),
         para('Version ' + contract['terms_version'] + ' - diese Fassung wurde vor der Zahlung angezeigt und unterschrieben.', 'MOSSmall')]
     terms_blocks = contract['terms_text'].split('\n')
     keep_heading = False

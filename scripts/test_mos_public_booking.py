@@ -54,6 +54,7 @@ class PublicTests(unittest.TestCase):
                       'miet_checkout_return_clearances','miet_checkout_returns',
                       'miet_checkout_refunds','miet_checkout_cancellations','miet_checkout_handovers','miet_checkout_contract_delivery','miet_checkout_order_receipts','miet_checkout_contracts',
                       'miet_checkout_events','miet_checkout_deposit_auths','miet_checkout_creation_attempts',
+                      'miet_checkout_handover_damages','mietfahrzeug_schaeden',
                       'miet_checkout_holds','mietvorgaenge'):db.execute('DELETE FROM '+table)
         db.commit();db.close()
         self.cfg=portal.app.extensions['mos_public_booking']['cfg']
@@ -218,13 +219,40 @@ class PublicTests(unittest.TestCase):
                         page.index('id="contract-sign-form"'))
 
     def test_downloadable_overview_includes_signed_lessor_contact(self):
+        from html.parser import HTMLParser
+
+        class Overview(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.depth = 0
+                self.parts = []
+
+            def handle_starttag(self, tag, attrs):
+                if tag == 'div' and dict(attrs).get('id') == 'booking-overview':
+                    self.depth = 1
+                elif tag == 'div' and self.depth:
+                    self.depth += 1
+
+            def handle_endtag(self, tag):
+                if tag == 'div' and self.depth:
+                    self.depth -= 1
+
+            def handle_data(self, data):
+                if self.depth:
+                    self.parts.append(data)
+
         with patch.dict(self.cfg, {'merchant_email': 'info@auto-lackierzentrum.de',
                                    'merchant_phone': '+49 1522 7706694'}):
             token, response = self.quote()
             page = response.get_data(as_text=True)
-            overview = page.split('id="booking-overview"', 1)[1].split('</section>', 1)[0]
+            parser = Overview()
+            parser.feed(page)
+            overview = ''.join(parser.parts)
             self.assertIn('info@auto-lackierzentrum.de', overview)
             self.assertIn('+49 1522 7706694', overview)
+            self.assertIn('Dokumentierte Vorschäden', overview)
+            self.assertIn(self.cfg['terms_text'], overview)
+            self.assertNotIn('Unterschrift mit Finger oder Maus zeichnen', overview)
             checkout = self.checkout(token)
             self.assertEqual(checkout.status_code, 303)
             db = portal.get_db()

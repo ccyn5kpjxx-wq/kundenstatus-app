@@ -298,6 +298,7 @@
           </div>
         </div>
 
+        <p><a class="btn btn-soft btn-sm" href="{{ url_for('mos_vehicle_damages.detail', vehicle_id=f.id) }}">Fahrzeugakte / Vorschäden</a></p>
         <div class="small text-muted mb-2">
           {% if f.standort %}📍 {{ f.standort }}{% endif %}
           {% if f.kraftstoff %} · {{ f.kraftstoff }}{% endif %}

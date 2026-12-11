@@ -316,6 +316,11 @@ class SharedCheckout:
                 if existing['fingerprint'] != fingerprint:
                     raise ValueError('Idempotenzreferenz mit anderen Angaben verwendet.')
                 return dict(existing)
+            if 'vehicle_damage_policy' in quote:
+                from mos_vehicle_damage import POLICY, normalize_snapshot, open_damages
+                if (quote['vehicle_damage_policy'] != POLICY or
+                        normalize_snapshot(quote.get('previous_damage_snapshot')) != open_damages(db, int(vehicle_id))):
+                    raise ValueError('Die dokumentierten Vorschäden wurden geändert. Bitte neue Buchungsübersicht prüfen und unterschreiben.')
             if not int(vehicle['aktiv'] or 0) or self.p.normalize_mietfahrzeug_status(vehicle['status']) in {'bald','wartung','inaktiv'}:
                 raise ValueError('Fahrzeug nicht freigegeben.')
             _require_open_public_slots(db, quote, self.p.USE_POSTGRES)

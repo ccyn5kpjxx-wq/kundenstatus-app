@@ -163,6 +163,15 @@
       <div style="max-height:420px; overflow:auto; border:1px solid var(--line); border-radius:10px; padding:14px; background:#fffdf8;">
         <div class="fw-bold mb-1">Mietvertrag Ersatz-/Mietfahrzeug</div>
         <div class="small text-muted mb-3">{{ vermieter_name }} · {{ vermieter_adresse }}</div>
+        {% if kontext.vehicle_damage_policy|default('') == 'vehicle_damage_v1' %}
+        <div class="mb-3">
+          <div class="fw-bold small">Dokumentierte Vorschäden</div>
+          {% for damage in kontext.previous_damage_snapshot %}
+          <p class="small text-muted" style="white-space:pre-line;"><strong>{{ damage.position }}</strong><br>{{ damage.description }}</p>
+          {% else %}<p class="small text-muted">Für dieses Fahrzeug sind keine Vorschäden dokumentiert. Dies ist keine Zusicherung der Schadenfreiheit.</p>{% endfor %}
+          <p class="small text-muted">Diese Einträge dokumentieren den Fahrzeugzustand. Sie begründen keine Haftungszuweisung und keine zusätzliche Zahlung.</p>
+        </div>
+        {% endif %}
         {% for a in abschnitte %}
         <div class="mb-3">
           <div class="fw-bold small">{{ a.nummer }} {{ a.titel }}</div>

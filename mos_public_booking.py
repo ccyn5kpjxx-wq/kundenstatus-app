@@ -30,6 +30,8 @@ from mietwagen_checkout import deferred_deposit_quote, deposit_authorization_ope
 from werkstatt_kontakt import BUSINESS_ADDRESS as WORKSHOP_ADDRESS, public_workshop_contact
 from mos_customer_contact import CONTACT_POLICY, validate_customer_contact, latest_birthdate
 from mos_mileage import parse_odometer, settlement as mileage_settlement
+from uuid import uuid4
+import mos_vehicle_damage as vehicle_damage
 from mos_admin_records import customer_contact, archive_state, archive_booking, save_contact
 
 from mos_booking.fleet import LISTINGS, matches_listing_model, public_vehicle_identifier, valid_booking_fleet
@@ -417,6 +419,7 @@ def register(portal):
         db=portal.get_db()
         try:
             init_refund_schema(db);init_contract_schema(db);init_handover_schema(db);init_return_schema(db);init_order_receipt_schema(db)
+            vehicle_damage.init_schema(db)
             init_slot_schema(db,cfg['slots']);db.commit()
         finally:db.close()
         existing={'cfg':cfg,'service':service,'gateway':gateway,'secret':secret,'ledger':RefundLedger(service)}
@@ -435,7 +438,7 @@ def register(portal):
                   'mos_public.deposit_access','mos_public.booking_access','mos_public.deposit_page','mos_public.retry_deposit','mos_public.simulate_deposit',
                   'mos_public.cancel_paid','mos_public.admin_bookings','mos_public.admin_action',
                   'mos_public.signed_contract_pdf','mos_public.admin_contract_pdf',
-                  'mos_public.admin_handover','mos_public.admin_return',
+                  'mos_public.admin_handover','mos_public.admin_return','mos_public.admin_damage_pdf',
                   'mos_public.admin_return_clearance','mos_public.admin_vehicle_readiness'}
         if not cfg.get('enabled') and not (request.endpoint in settling and cfg.get('mode') in {'offline','stripe_test','live'}):
             abort(404)
@@ -551,6 +554,7 @@ def register(portal):
             if materialize and not portal.USE_POSTGRES:db.execute('BEGIN IMMEDIATE')
             now=datetime.now(timezone.utc)
             vehicle, days = rental_inventory(db, cfg, slug, start, end, now)
+            previous_damage_snapshot = vehicle_damage.open_damages(db, vehicle['id'])
             f=cfg['fleet'][slug];rate=f['daily_cents']
             if days>=f.get('discount_after_days',cfg['max_days']+1):rate=f['discount_cents']
             if materialize and weekly_handover_enabled(cfg):
@@ -572,6 +576,8 @@ def register(portal):
                                 or (cfg['mode'] in {'live','stripe_test'} and not authorization))
         quoted={'slug':slug,'vehicle_id':f['id'],'vehicle_name':LISTINGS[slug],
             'customer_contact_policy': CONTACT_POLICY,
+            'vehicle_damage_policy': vehicle_damage.POLICY,
+            'previous_damage_snapshot': previous_damage_snapshot,
             'portal_vehicle_name':vehicle['bezeichnung'],
             'vehicle_plate':public_vehicle_identifier(vehicle['kennzeichen']),
             'vehicle_vin':public_vehicle_identifier(vehicle['fin_nummer']),
@@ -821,6 +827,15 @@ def register(portal):
                 h['mileage_error']=''
                 try:h['mileage']=mileage_settlement(db,h['id'],payload['quote'],h['mietvorgang_id'])
                 except ValueError as exc:h['mileage_error']=str(exc)
+                h['damage_context']=None
+                h['damage_error']=''
+                try:h['damage_context']=vehicle_damage.handover_context(db,h,payload['quote'])
+                except ValueError as exc:h['damage_error']=str(exc)
+                try:h['damage_document']=vehicle_damage.read_handover_damage(db,h['id'])
+                except ValueError as exc:
+                    h['damage_document']=None
+                    h['damage_error']=str(exc)
+                h['damage_form_key']=str(uuid4())
                 h.update(archive_state(db,h))
                 h['rental_id']=h.get('mietvorgang_id')
                 h['rental_reference']='M-'+str(h['rental_id']) if h['rental_id'] else ''
@@ -1013,6 +1028,14 @@ def register(portal):
         finally:db.close()
         validate_customer_contact(current_contact.get('phone'),current_contact.get('geburtsdatum'),q['start_slot'])
         odometer=parse_odometer(request.form.get('odometer_km'),label='Übergabe')
+        damage_fields = {'reviewed':request.form.get('damage_reviewed')=='yes',
+                         'expected_hash':request.form.get('damage_hash',''),
+                         'signature_data':request.form.get('damage_signature_data',''),
+                         'handover_odometer_km':odometer,
+                         'operator_name':request.form.get('operator_name','')}
+        db=portal.get_db()
+        try:vehicle_damage.prepare_handover_damage(db,h,q,**damage_fields)
+        finally:db.close()
         attestations={name:request.form.get(name)=='yes' for name in
                       ('receipt_confirmed','license_checked','fuel_full','condition_recorded')}
         if not all(attestations.values()):
@@ -1022,7 +1045,9 @@ def register(portal):
         payment_evidence=(state['service'].verify_charged_deposit(hold_id) if paid_deposit else None)
         intent=(None if paid_deposit or is_onsite_quote(q) else state['service'].reconcile_deposit(hold_id))
         with state['service'].locked(h['mietfahrzeug_id']) as (db,_):
+            damage_payload=vehicle_damage.prepare_handover_damage(db,h,q,**damage_fields)
             record_handover(db,state['service'],hold_id,intent,
+                            damage_handover=damage_payload,
                             payment_evidence=payment_evidence,
                             onsite_rent_received=request.form.get('onsite_rent_received')=='yes',
                             onsite_deposit_received=request.form.get('onsite_deposit_received')=='yes',
@@ -1032,6 +1057,21 @@ def register(portal):
                             **attestations)
         portal.flash('MOS-Schlüsselübergabe mit Vertrags-, Zustell- und Kautionsprüfung dokumentiert.','success')
         return redirect(url_for('mos_public.admin_bookings',hold_id=hold_id)+'#hold-'+hold_id,code=303)
+
+    @bp.get('/admin/<hold_id>/uebergabeprotokoll.pdf')
+    @portal.admin_required
+    def admin_damage_pdf(hold_id):
+        db=portal.get_db()
+        try:document=vehicle_damage.read_handover_damage(db,hold_id)
+        finally:db.close()
+        if not document:abort(404)
+        from flask import send_file
+        from io import BytesIO
+        response=send_file(BytesIO(document['pdf_bytes']),mimetype='application/pdf',
+                           as_attachment=False,download_name='MOS-Uebergabeprotokoll.pdf')
+        response.headers['Cache-Control']='private, no-store, max-age=0'
+        response.headers['X-Robots-Tag']='noindex, nofollow'
+        return response
 
     @bp.post('/admin/<hold_id>/rueckgabe')
     @portal.admin_required

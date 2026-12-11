@@ -8545,6 +8545,8 @@ BACKUP_TABLES = (
 # Solange das so ist, darf ein altes Paket keinen vorhandenen MOS-Bestand
 # (auch keinen bereits abgeschlossenen Zahlungs-/Vertragsbeleg) ersetzen.
 MOS_IMPORT_PROTECTED_TABLES = (
+    "mietfahrzeug_schaeden",
+    "miet_checkout_handover_damages",
     "miet_checkout_admin_contacts",
     "miet_checkout_booking_archives",
     "miet_checkout_admin_events",
@@ -11542,6 +11544,8 @@ def init_db():
     init_reifen_sms_schema(db)
     init_reifen_vertrag_schema(db)
     mos_handover.init_schema(db)
+    from mos_vehicle_damage import init_schema as init_mos_vehicle_damage_schema
+    init_mos_vehicle_damage_schema(db)
     mos_order_receipt.init_schema(db)
     ensure_index(db, "idx_mietvorgaenge_fahrzeug", "mietvorgaenge", ("mietfahrzeug_id", "status"))
     ensure_index(db, "idx_mietfahrzeug_bilder_fahrzeug", "mietfahrzeug_bilder", ("mietfahrzeug_id",))
@@ -42912,6 +42916,15 @@ def mietvertrag_kontext(vorgang, fahrzeug, auftrag=None):
     kontext["gesamtbetrag_euro"] = kosten["gesamt_label"]
     for name, wert in werte.items():
         kontext[name] = clean_text(wert) or "—"
+    if not mietvertrag_ist_fixiert(vorgang):
+        from mos_vehicle_damage import POLICY, open_damages
+        db = get_db()
+        try:
+            damage = open_damages(db, int((fahrzeug or {}).get("id") or 0))
+        finally:
+            db.close()
+        kontext["vehicle_damage_policy"] = POLICY
+        kontext["previous_damage_snapshot"] = damage
     return kontext
 
 
@@ -43249,6 +43262,10 @@ def make_mietvertrag_pdf(vorgang, fahrzeug, auftrag=None, snapshot=None, dokumen
                        style=TableStyle([("BACKGROUND", (0, 0), (-1, 0), light), ("GRID", (0, 0), (-1, -1), 0.5, border),
                                          ("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 6),
                                          ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 5)])))
+    if "vehicle_damage_policy" in kontext:
+        from mos_damage_document import damage_flowables
+        story += damage_flowables(kontext["previous_damage_snapshot"], heading_style=heading,
+                                  body_style=body, small_style=small)
 
     qr_drawing = mietvertrag_qr_drawing(statuslink) if statuslink else None
     if qr_drawing is not None:
@@ -43260,7 +43277,9 @@ def make_mietvertrag_pdf(vorgang, fahrzeug, auftrag=None, snapshot=None, dokumen
     story.append(Spacer(1, 8))
 
     for abschnitt in abschnitte:
-        story.append(p(f"{abschnitt['nummer']} {abschnitt['titel']}", heading))
+        abschnitt_titel = p(f"{abschnitt['nummer']} {abschnitt['titel']}", heading)
+        abschnitt_titel.keepWithNext = True
+        story.append(abschnitt_titel)
         story.append(p(abschnitt["text"], body))
         story.append(Spacer(1, 5))
 
@@ -43905,6 +43924,12 @@ def persistiere_mietvertrag_unterschrift(
     db = get_db()
     try:
         if USE_POSTGRES:
+            initial = db.execute("SELECT mietfahrzeug_id FROM mietvorgaenge WHERE id=?",
+                                 (int(vorgang_id),)).fetchone()
+            if not initial:
+                raise ValueError("Der Mietvorgang wurde nicht gefunden.")
+            db.execute("SELECT id FROM mietfahrzeuge WHERE id=? FOR UPDATE",
+                       (int(initial["mietfahrzeug_id"]),)).fetchone()
             row = db.execute(
                 "SELECT * FROM mietvorgaenge WHERE id=? FOR UPDATE",
                 (int(vorgang_id),),
@@ -43918,6 +43943,8 @@ def persistiere_mietvertrag_unterschrift(
         if not row:
             raise ValueError("Der Mietvorgang wurde nicht gefunden.")
         vorgang = hydrate_mietvorgang(row)
+        if USE_POSTGRES and int(vorgang["mietfahrzeug_id"]) != int(initial["mietfahrzeug_id"]):
+            raise ValueError("Die Fahrzeugzuordnung hat sich geändert. Bitte Seite neu laden.")
         if mietvertrag_ist_fixiert(vorgang):
             raise ValueError(
                 "Diese Vertragsversion ist bereits fixiert. Für Änderungen zuerst eine neue Version anlegen."
@@ -61565,6 +61592,8 @@ register_mailbox(app, admin_required, get_werkstatt_imap_config, get_werkstatt_s
 mos_public_booking.register(__import__(__name__))
 from mos_rental_invoice import register_mos_rental_invoices
 rental_invoices = register_mos_rental_invoices(__import__(__name__))
+from mos_damage_admin import register_vehicle_damages
+register_vehicle_damages(__import__(__name__))
 app.config['MOS_TERMINATION_ENABLED'] = env_flag('MOS_TERMINATION_ENABLED', False)
 mos_termination.register(__import__(__name__), enabled=app.config['MOS_TERMINATION_ENABLED'])
 init_db()

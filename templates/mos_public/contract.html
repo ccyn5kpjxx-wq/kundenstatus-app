@@ -49,6 +49,14 @@
       <div><dt>Kilometer</dt><dd>{{ contract.included_km }} km inklusive · {{ contract_euro(contract.extra_km_cents) }} je Mehrkilometer</dd></div>
     </dl>
   </details>
+  {% if contract.vehicle_damage_policy|default('') == 'vehicle_damage_v1' %}
+  <details class="terms-disclosure checkout-details">
+    <summary>Dokumentierte Vorschäden bei der Buchung</summary>
+    {% for damage in contract.previous_damage_snapshot %}<p style="white-space:pre-line;"><strong>{{ damage.position }}</strong><br>{{ damage.description }}</p>
+    {% else %}<p>Für dieses Fahrzeug sind keine Vorschäden dokumentiert. Dies ist keine Zusicherung der Schadenfreiheit.</p>{% endfor %}
+    <p class="small">Diese Angaben gehören zur gespeicherten Vertragsfassung. Sie begründen keine Haftungszuweisung und keine zusätzliche Zahlung.</p>
+  </details>
+  {% endif %}
   <details class="terms-disclosure checkout-details">
     <summary>{{ 'Unterschriebene Mietbedingungen' if signed else 'Mietbedingungen des unterschriebenen Buchungsangebots' }}</summary>
     <p class="small">Version {{ contract.terms_version }}. Dies ist die bei der Unterschrift angezeigte Fassung.</p>
