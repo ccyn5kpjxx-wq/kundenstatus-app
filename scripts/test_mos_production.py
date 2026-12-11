@@ -16,6 +16,7 @@ portal.app.test_client().get('/mietwagen-test/')
 from mos_booking.production import launch_errors,StripeLiveGateway,cancellation_fee,CANCELLATION_POLICY_48H_10_PERCENT
 from mos_booking.gateway import StripeTestGateway
 from mietwagen_checkout import SharedCheckout
+from mos_public_contract import LESSOR_ADDRESS
 
 
 class ProductionTests(unittest.TestCase):
@@ -79,6 +80,18 @@ class ProductionTests(unittest.TestCase):
         self.assertEqual(self.l.cancel(h['id'],self.start-timedelta(days=2)),rid)
         db=portal.get_db()
         self.assertTrue(portal.mietfahrzeug_zeitraum_frei_db(db,h['mietfahrzeug_id'],self.start.date(),(self.start+timedelta(days=3)).date()));db.close()
+
+    def test_queued_reduced_cancellation_refund_waits_for_later_withdrawal_review(self):
+        h,_=self.paid()
+        rid=self.l.cancel(h['id'],self.start-timedelta(hours=1))
+        from mos_withdrawal import submit
+        submit(portal,{'name':'Test','email':'test@example.invalid','contract_reference':h['id']},
+               'synthetic-late-withdrawal-'+uuid.uuid4().hex,ip='test')
+        with patch.object(self.g,'refund') as refund:
+            with self.assertRaisesRegex(ValueError,'Widerruf'):
+                self.l.process(rid)
+            refund.assert_not_called()
+        self.assertEqual(self.refund(rid)['status'],'queued')
 
     def test_late_cancel_and_lesser_damage_credit(self):
         h,_=self.paid();rid=self.l.cancel(h['id'],self.start-timedelta(hours=1))
@@ -178,7 +191,7 @@ class ProductionTests(unittest.TestCase):
             terms_version='test-fixture-final-v1',deposit_method='card_authorization_at_booking',
             cancellation_policy=CANCELLATION_POLICY_48H_10_PERCENT,
             privacy_url='https://booking.example.invalid/privacy',merchant_name='Gärtner GmbH Karosserie + Lack',
-            merchant_address='Binauer Höhe 4, 74821 Mosbach, Deutschland',
+            merchant_address=LESSOR_ADDRESS,
             merchant_email='test@example.invalid',merchant_phone='+49 1522 0000000')
         cfg['launch']={name:{'approved_by':'TEST FIXTURE','approved_at':'2026-09-22','evidence':'TEST ONLY'}
             for name in ['business_review','legal_review','finance_review','privacy_review','sandbox_acceptance',

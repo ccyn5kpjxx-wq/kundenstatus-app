@@ -1,0 +1,7 @@
+{% set title='Widerruf eingegangen' %}{% include 'mos_withdrawal/_head.html' %}
+<h1>Ihr Widerruf ist eingegangen</h1>
+<p>Ihre Erklärung wurde mit Datum und Uhrzeit gespeichert. Die Prüfung der Vertragszuordnung und Abrechnung erfolgt anschließend. Ihre gesetzlichen Rechte bleiben unberührt.</p>
+{% if mail_sent %}<p>Die Eingangsbestätigung wurde vom Mailserver angenommen. Prüfen Sie bitte auch Ihren Spamordner.</p>{% else %}<p class="error" role="status">Der E-Mail-Versand der Eingangsbestätigung ist noch ungeklärt und wird geprüft. Ihr Widerruf ist bereits gespeichert. Sie können den Beleg jetzt herunterladen.</p>{% endif %}
+<a class="button" href="{{ receipt_url }}">Widerrufserklärung als Textdatei speichern</a>
+<section class="card"><pre>{{ row.declaration_text }}</pre></section>
+{% include 'mos_withdrawal/_foot.html' %}

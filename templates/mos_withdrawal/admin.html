@@ -1,0 +1,17 @@
+{% set title='Widerrufe prüfen' %}{% include 'mos_withdrawal/_head.html' %}
+<a href="/mieten/admin">Zurück zu Buchungen und Zahlungen</a><h1>Widerrufserklärungen</h1>
+<p>{{ pending }} Eingang/Eingänge fachlich zu prüfen. Eingang und Mailannahme entscheiden nicht über die rechtliche Wirksamkeit oder eine Erstattung.</p>
+{% if unresolved %}<p class="error" role="alert"><strong>{{ unresolved }} Eingangsbestätigung(en) offen.</strong> Versand und Postfach unverzüglich prüfen. Unklare Mailannahme nicht ohne Prüfung wiederholen.</p>{% endif %}
+{% for row in rows %}<section class="card"><h2>Eingang {{ row.received_at }}</h2>
+<p><strong>Mailstatus:</strong> {{ row.mail_status }}{% if row.mail_detail %} · {{ row.mail_detail }}{% endif %}<br>
+<strong>Prüfstatus:</strong> {% if row.review_status=='open' %}Offen{% else %}Bearbeitung dokumentiert{% endif %}</p>
+<pre>{{ row.declaration_text }}</pre>
+<p class="small">Mailversuch: {{ row.mail_attempted_at or 'noch keiner' }} · Annahme durch Mailserver: {{ row.mail_accepted_at or 'nicht belegt' }}</p>
+{% if row.review_status=='open' %}<details><summary>Bearbeitung dokumentieren</summary><p>Die Erklärung bleibt unverändert gespeichert. Buchungs-, Rückgabe- und Erstattungsmaßnahmen separat prüfen und ausführen.</p>
+<form method="post" action="{{ url_for('mos_withdrawal.admin_review',identifier=row.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf }}"><label for="operator-{{ row.id }}">Bearbeitende Person</label><input id="operator-{{ row.id }}" name="operator" required minlength="2" maxlength="150">
+<label for="note-{{ row.id }}">Prüfergebnis und veranlasste Maßnahmen / Referenzen</label><textarea id="note-{{ row.id }}" name="note" required minlength="5" maxlength="2000"></textarea>
+<button type="submit">Bearbeitung speichern</button></form></details>
+{% else %}<p>Bearbeitet von {{ row.reviewed_by }} am {{ row.reviewed_at }}</p><pre>{{ row.review_note }}</pre>{% endif %}</section>
+{% else %}<p>Keine Widerrufserklärungen vorhanden.</p>{% endfor %}
+{% include 'mos_withdrawal/_foot.html' %}

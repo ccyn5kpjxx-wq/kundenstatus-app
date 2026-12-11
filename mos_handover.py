@@ -10,7 +10,8 @@ from zoneinfo import ZoneInfo
 
 from mos_contract_delivery import _verified_row
 from mos_return import init_vehicle_schema, vehicle_blocked
-from mos_mileage import odometer
+from mos_mileage import quote_odometer, ensure_optional_odometer
+from mos_booking.fleet import is_trailer_quote, validate_vehicle_policy
 
 
 def init_schema(db):
@@ -22,10 +23,11 @@ def init_schema(db):
     db.execute('''CREATE TABLE IF NOT EXISTS miet_checkout_handovers (
         hold_id TEXT PRIMARY KEY, mietvorgang_id INTEGER NOT NULL UNIQUE,
         handed_at TEXT NOT NULL, operator_name TEXT NOT NULL,
-        odometer_km INTEGER NOT NULL, protocol_ref TEXT NOT NULL,
+        odometer_km INTEGER, protocol_ref TEXT NOT NULL,
         customer_receipt_confirmed INTEGER NOT NULL,
         license_checked INTEGER NOT NULL, fuel_full INTEGER NOT NULL,
         condition_recorded INTEGER NOT NULL)''')
+    ensure_optional_odometer(db,'miet_checkout_handovers')
 
 
 def existing(db, hold_id):
@@ -48,8 +50,13 @@ def record(db, service, hold_id, provider_intent=None, *, payment_evidence=None,
     prior = existing(db, hold_id)
     if prior:
         return prior
-    odometer_km = odometer(odometer_km, label='Übergabe')
-    if (not all((receipt_confirmed, license_checked, fuel_full, condition_recorded))
+    early_hold=db.execute('SELECT payload FROM miet_checkout_holds WHERE id=?',(hold_id,)).fetchone()
+    early_quote=json.loads(early_hold['payload'])['quote'] if early_hold else {}
+    validate_vehicle_policy(early_quote)
+    trailer=is_trailer_quote(early_quote)
+    odometer_km = quote_odometer(early_quote,odometer_km,label='Übergabe')
+    if (not all((receipt_confirmed, license_checked, condition_recorded)) or not trailer and not fuel_full
+            or type(fuel_full) is not bool
             or not isinstance(operator_name, str) or not 2 <= len(operator_name.strip()) <= 100
             or not isinstance(protocol_ref, str) or not 3 <= len(protocol_ref.strip()) <= 100):
         raise ValueError('Übergabe: Empfang, Führerschein, Volltank, Zustand und Protokolldaten bestätigen.')
@@ -63,6 +70,8 @@ def record(db, service, hold_id, provider_intent=None, *, payment_evidence=None,
     if not hold or row['cancellation_id'] or row['status'] != 'sent' or not row['accepted_at']:
         raise ValueError('Übergabe gesperrt: Vertragskopie oder Buchungsstatus muss geprüft werden.')
     quote = json.loads(hold['payload'])['quote']
+    if trailer and any(contract.get(key)!=quote.get(key) for key in ('slug','vehicle_kind','mileage_policy')):
+        raise ValueError('Anhängerart und Kilometerregel stimmen nicht mit dem unterschriebenen Vertrag überein.')
     if damage_handover is not None or 'vehicle_damage_policy' in quote:
         from mos_vehicle_damage import validate_handover_damage
         validate_handover_damage(db, dict(hold), quote, damage_handover,
@@ -149,9 +158,9 @@ def record(db, service, hold_id, provider_intent=None, *, payment_evidence=None,
     db.execute('''INSERT INTO miet_checkout_handovers
         (hold_id,mietvorgang_id,handed_at,operator_name,odometer_km,protocol_ref,
          customer_receipt_confirmed,license_checked,fuel_full,condition_recorded)
-        VALUES (?,?,?,?,?,?,1,1,1,1) RETURNING hold_id''',
+        VALUES (?,?,?,?,?,?,1,1,?,1) RETURNING hold_id''',
         (hold_id, hold['mietvorgang_id'], now.isoformat(), operator_name.strip(),
-         odometer_km, protocol_ref.strip()))
+         odometer_km, protocol_ref.strip(), int(fuel_full)))
     if damage_handover is not None:
         from base64 import b64decode
         from mos_vehicle_damage import persist_handover_damage

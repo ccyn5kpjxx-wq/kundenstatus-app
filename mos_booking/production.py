@@ -80,9 +80,11 @@ def launch_errors(cfg):
         if not isinstance(listing, dict):
             continue
         record=launch.get('insurance',{}).get(slug,{})
-        if not (record.get('verified') is True and record.get('use')=='paid_self_drive'
+        insured_use = 'paid_trailer_rental' if slug == 'eduard-4020' else 'paid_self_drive'
+        if not (record.get('verified') is True and record.get('use')==insured_use
                 and record.get('evidence') and record.get('vehicle_id')==listing.get('id')):
-            errors.append('Belegter Selbstfahrervermietungsschutz fehlt: '+slug)
+            errors.append(('Belegter Anhänger-Vermietungsschutz fehlt: ' if slug == 'eduard-4020'
+                           else 'Belegter Selbstfahrervermietungsschutz fehlt: ')+slug)
         if not listing.get('expected_name') or not matches_listing_model(slug, listing['expected_name']):
             errors.append('Geprüfte Fahrzeugidentität fehlt: '+slug)
     if cfg.get('deposit_method')!='card_authorization_at_booking':
@@ -365,6 +367,9 @@ class RefundLedger:
                 raise ValueError('Schlüsselübergabe ist dokumentiert; Storno nur nach manueller Abrechnung.')
             old=db.execute('SELECT * FROM miet_checkout_cancellations WHERE id=?',(hold_id,)).fetchone()
             if old:return None if onsite else 'cancel-'+hold_id
+            from mos_withdrawal import declarations_for_hold
+            if declarations_for_hold(db, h):
+                raise ValueError('Ein Widerruf liegt zur Prüfung vor. Keine automatische Stornogebühr; bitte Widerruf und Abrechnung getrennt prüfen.')
             if onsite:
                 current=db.execute('SELECT status,session_id,payment_intent FROM miet_checkout_holds WHERE id=?',(hold_id,)).fetchone()
                 collected=db.execute('SELECT hold_id FROM miet_checkout_onsite_payments WHERE hold_id=?',(hold_id,)).fetchone()
@@ -539,6 +544,13 @@ class RefundLedger:
         finally:db.close()
         if r['status'] in {'succeeded','failed'}:return r['status']
         h=self.s.read(r['hold_id'])
+        if r['kind']=='cancellation' and not r['provider_id']:
+            q=json.loads(h['payload'])['quote']
+            if r['amount_cents'] < q['amount_cents']:
+                from mos_withdrawal import declarations_for_hold
+                with self.s.locked(h['mietfahrzeug_id']) as (db,_):
+                    if declarations_for_hold(db, h):
+                        raise ValueError('Ein Widerruf liegt vor. Die reduzierte Stornoerstattung muss vor einem neuen Zahlungsauftrag geprüft werden.')
         from mietwagen_checkout import is_long_rental_paid_deposit
         long_deposit=(r['kind']=='deposit_return'
             and is_long_rental_paid_deposit(json.loads(h['payload'])['quote']))

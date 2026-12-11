@@ -1,0 +1,10 @@
+{% set title='Widerruf prüfen' %}{% include 'mos_withdrawal/_head.html' %}
+<h1>Widerruf prüfen und bestätigen</h1>
+<section class="card"><p><strong>Hiermit widerrufe ich den nachfolgend bezeichneten Vertrag.</strong></p><dl>
+<dt>Name</dt><dd>{{ data.name }}</dd><dt>Vertrag oder Vertragsteil</dt><dd>{{ data.contract_reference }}</dd>
+<dt>E-Mail für die Eingangsbestätigung</dt><dd>{{ data.email }}</dd></dl>
+<form method="post" action="{{ url_for('mos_withdrawal.confirm') }}"><input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="confirmation" value="{{ confirmation }}">
+<button type="submit">Widerruf bestätigen</button></form></section>
+<p>Mit der Bestätigung übermitteln Sie diese Widerrufserklärung an Gärtner GmbH Karosserie + Lack. Sie erhalten eine Eingangsbestätigung mit Inhalt, Datum und Uhrzeit.</p>
+<a href="{{ url_for('mos_withdrawal.form') }}">Angaben ändern</a>
+{% include 'mos_withdrawal/_foot.html' %}

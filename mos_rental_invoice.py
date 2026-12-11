@@ -19,6 +19,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, s
 
 from mos_public_contract import signed_payload
 from shop_lexware_invoices import LexwareShopInvoices, ShopLexwareError
+from mos_booking.fleet import is_trailer_quote, validate_vehicle_policy
 
 
 TABLE = 'miet_checkout_invoices'
@@ -122,10 +123,10 @@ class LexwareRentalInvoices(LexwareShopInvoices):
 
 
 def build_invoice_payload(hold,quote,billing,*,now,mileage):
-    from mos_mileage import calculate
+    from mos_mileage import validate_calculation
     address=_address(billing)
-    if (not isinstance(mileage,dict) or any(type(value) is not int for value in mileage.values())
-            or calculate(quote,mileage.get('handover_km'),mileage.get('return_km'))!=mileage):
+    try:validate_calculation(quote,mileage)
+    except ValueError:
         raise RentalInvoiceError('Kilometerabrechnung muss vor der Rechnung vollständig geprüft werden.')
     start=datetime.fromisoformat(quote['start_slot']);end=datetime.fromisoformat(quote['end_slot'])
     if (now.tzinfo is None or start.tzinfo is None or end.tzinfo is None or end<=start
@@ -138,7 +139,7 @@ def build_invoice_payload(hold,quote,billing,*,now,mileage):
     note=('Die rückzahlbare Kaution ist nicht Bestandteil des Rechnungsbetrags. '
           'Bereits geleistete Zahlungen sind bei der Abrechnung zu berücksichtigen; '
           'diese Rechnung ist kein zusätzlicher Zahlungsnachweis.')
-    lines=[{'type':'custom','name':'Fahrzeugmiete '+quote['vehicle_name'],
+    lines=[{'type':'custom','name':('Anhängermiete ' if is_trailer_quote(quote) else 'Fahrzeugmiete ')+quote['vehicle_name'],
             'description':f"Mietzeitraum {start.astimezone(BERLIN):%d.%m.%Y %H:%M} bis {end.astimezone(BERLIN):%d.%m.%Y %H:%M}",
             'quantity':1,'unitName':'Miete','unitPrice':{'currency':'EUR',
                 'grossAmount':quote['rental_cents']/100,'taxRatePercentage':19},'discountPercentage':0}]
@@ -187,6 +188,7 @@ class RentalInvoiceService:
         hold=dict(found)
         try:
             payload=json.loads(hold['payload']);quote=payload['quote']
+            validate_vehicle_policy(quote)
             contract,_,_=signed_payload(payload)
             if (quote.get('test_only') is not False or type(hold['mietvorgang_id']) is not int
                     or hold['mietvorgang_id']<=0 or type(quote.get('rental_cents')) is not int
@@ -227,13 +229,12 @@ class RentalInvoiceService:
     def _stored_mileage(db,row,q):
         audit=db.execute('SELECT * FROM miet_checkout_invoice_mileage WHERE hold_id=?',(row['hold_id'],)).fetchone()
         if not audit:return None  # Existing invoices keep their original frozen amount.
-        from mos_mileage import calculate
+        from mos_mileage import validate_calculation
         try:
             mileage=json.loads(audit['settlement_json'])
             if (audit['invoice_sha256']!=row['invoice_sha256']
                     or audit['settlement_sha256']!=_hash(audit['settlement_json'])
-                    or not isinstance(mileage,dict) or any(type(value) is not int for value in mileage.values())
-                    or calculate(q,mileage.get('handover_km'),mileage.get('return_km'))!=mileage):raise ValueError()
+                    or validate_calculation(q,mileage)!=mileage):raise ValueError()
         except (ValueError,TypeError,KeyError):
             raise RentalInvoiceError('Gespeicherte Kilometerabrechnung oder Rechnungszuordnung muss geprüft werden.') from None
         return mileage
@@ -242,12 +243,17 @@ class RentalInvoiceService:
         with self._db() as db:
             hold,q,contract,eligible=self._booking(db,hold_id)
             row=self._existing(db,hold)
+            from mos_withdrawal import declarations_for_hold
+            pending_withdrawal = bool(declarations_for_hold(db, hold))
+            if pending_withdrawal and not row: eligible=False
             mileage=None;mileage_error=None
             if row:mileage=self._stored_mileage(db,row,q)
             elif eligible:
                 try:mileage=self._settlement(db,hold,q)
                 except RentalInvoiceError as exc:mileage_error=str(exc)
             lock_reason=(None if eligible else 'Für stornierte, offene oder ungeklärte Buchungen keine Mietrechnung erstellen.')
+            if pending_withdrawal and not row:
+                lock_reason='Ein Widerruf liegt zur Prüfung vor. Bitte die Abrechnung vor dem Rechnungsentwurf klären.'
             if not row and mileage_error:lock_reason=mileage_error;eligible=False
         billing=json.loads(row['invoice_json'])['address'] if row else {'name':contract['customer_name']}
         total=(int(sum(Decimal(str(item['unitPrice']['grossAmount']))*Decimal(str(item['quantity']))
@@ -263,6 +269,9 @@ class RentalInvoiceService:
             hold,q,_,eligible=self._booking(db,hold_id,lock=True)
             old=self._existing(db,hold)
             if old:return old  # No second POST, even if a browser changes the form.
+            from mos_withdrawal import declarations_for_hold
+            if declarations_for_hold(db, hold):
+                raise RentalInvoiceError('Ein Widerruf liegt zur Prüfung vor. Bitte die Abrechnung vor dem Rechnungsentwurf klären.')
             if not eligible:raise RentalInvoiceError('Für stornierte, offene oder ungeklärte Buchungen keine Mietrechnung erstellen.')
             mileage=self._settlement(db,hold,q)
             payload=build_invoice_payload(hold,q,billing,now=self.clock(),mileage=mileage);frozen=_json(payload)
@@ -292,6 +301,9 @@ class RentalInvoiceService:
         # committed source immediately before leaving the DB for provider I/O.
         with self._db(write=True) as db:
             hold,q,_,eligible=self._booking(db,hold_id,lock=True)
+            from mos_withdrawal import declarations_for_hold
+            if declarations_for_hold(db, hold):
+                raise RentalInvoiceError('Ein Widerruf liegt vor. Bitte den Rechnungsauftrag vor einer Erstellung in Lexware prüfen.')
             row=self._existing(db,hold)
             frozen=self._stored_mileage(db,row,q)
             if not eligible or frozen is None or self._settlement(db,hold,q)!=frozen:

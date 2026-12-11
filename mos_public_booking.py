@@ -29,12 +29,12 @@ import mos_site_handoff
 from mietwagen_checkout import deferred_deposit_quote, deposit_authorization_opens, deposit_authorization_due
 from werkstatt_kontakt import BUSINESS_ADDRESS as WORKSHOP_ADDRESS, public_workshop_contact
 from mos_customer_contact import CONTACT_POLICY, validate_customer_contact, latest_birthdate
-from mos_mileage import parse_odometer, settlement as mileage_settlement
+from mos_mileage import parse_quote_odometer, settlement as mileage_settlement
 from uuid import uuid4
 import mos_vehicle_damage as vehicle_damage
 from mos_admin_records import customer_contact, archive_state, archive_booking, save_contact
 
-from mos_booking.fleet import LISTINGS, matches_listing_model, public_vehicle_identifier, valid_booking_fleet
+from mos_booking.fleet import LISTINGS, is_trailer_quote, matches_listing_model, public_vehicle_identifier, valid_booking_fleet
 
 BERLIN = ZoneInfo('Europe/Berlin')
 WEEKLY_HANDOVER = {'timezone':'Europe/Berlin', 'weekdays':[0,1,2,3,4,5],
@@ -358,6 +358,8 @@ def register(portal):
             if 'discount_after_days' in v and (type(v['discount_after_days']) is not int or v['discount_after_days']<1
                 or type(v.get('discount_cents')) is not int or v['discount_cents']<=0):
                 raise ValueError('Ungültiger Test-Rabatt.')
+            if slug == 'eduard-4020' and (v['daily_cents'] != 7000 or 'discount_after_days' in v):
+                raise ValueError('Der Eduard-Anhänger kostet 70 EUR je berechnetem Miettag, ohne Mehrtagesrabatt.')
         if (not live and not cfg['terms_version'].startswith('draft:')) or not cfg['terms_text'] or cfg.get('vat_included') is not True:
             raise ValueError('Entwurfsversion und Bruttopreise erforderlich.')
         if cfg.get('day_rule') != 'elapsed_24h_ceil' or cfg.get('deposit_cents')!=50000 or cfg.get('deductible_cents')!=100000:
@@ -595,6 +597,16 @@ def register(portal):
             'test_only':cfg['mode']!='live','vat_included':True,
             'lessor_name':LESSOR_NAME,'lessor_address':LESSOR_ADDRESS,
             'lessor_email':cfg.get('merchant_email',''),'lessor_phone':cfg.get('merchant_phone','')}
+        if slug == 'eduard-4020':
+            quoted.update(vehicle_kind='trailer', mileage_policy='not_applicable',
+                          included_km=None, extra_km_cents=None,
+                          trailer_early_performance_required=True,
+                          trailer_early_performance=False,
+                          trailer_spec={'gross_weight_kg': 3000, 'bed_length_m': '4.06',
+                                        'bed_width_m': '2.00', 'axles': 2, 'ramps': True})
+            quoted['rules_version'] += ' + Anhängermiete v1'
+            from mos_booking.trailer_terms import terms_for_trailer
+            quoted['terms_text'] = terms_for_trailer(cfg['terms_text'])
         if cfg.get('cancellation_policy'):
             quoted['cancellation_policy']=cfg['cancellation_policy']
         if long_deposit:
@@ -688,6 +700,8 @@ def register(portal):
         h,p=owned(old['id'])
         if p['customer']!=customer:
             raise ValueError('Kundendaten nach der Unterschrift geändert. Bitte neue Preisübersicht öffnen.')
+        if is_trailer_quote(p['quote']) and p['quote'].get('trailer_early_performance') != (request.form.get('trailer_early_performance') == 'yes'):
+            raise ValueError('Die Erklärung zum vereinbarten Mietbeginn wurde geändert. Bitte die ursprüngliche Buchung prüfen.')
         signed_payload(p)
         submitted=b64encode(signature_png(signature_data)).decode('ascii')
         if submitted!=p['quote']['signature_png_base64']:
@@ -1024,10 +1038,13 @@ def register(portal):
         try:
             if existing_handover(db,hold_id):
                 return redirect(url_for('mos_public.admin_bookings',hold_id=hold_id)+'#hold-'+hold_id,code=303)
+            from mos_withdrawal import declarations_for_hold
+            if declarations_for_hold(db, h):
+                raise ValueError('Ein Widerruf liegt zur Prüfung vor. Bitte diesen vor der Übergabe klären.')
             current_contact=customer_contact(db,h,json.loads(h['payload']))
         finally:db.close()
         validate_customer_contact(current_contact.get('phone'),current_contact.get('geburtsdatum'),q['start_slot'])
-        odometer=parse_odometer(request.form.get('odometer_km'),label='Übergabe')
+        odometer=parse_quote_odometer(q,request.form.get('odometer_km'),label='Übergabe')
         damage_fields = {'reviewed':request.form.get('damage_reviewed')=='yes',
                          'expected_hash':request.form.get('damage_hash',''),
                          'signature_data':request.form.get('damage_signature_data',''),
@@ -1038,13 +1055,17 @@ def register(portal):
         finally:db.close()
         attestations={name:request.form.get(name)=='yes' for name in
                       ('receipt_confirmed','license_checked','fuel_full','condition_recorded')}
-        if not all(attestations.values()):
+        if is_trailer_quote(q):
+            attestations['fuel_full'] = False  # No tank check was performed.
+        if not all(value for name, value in attestations.items() if name != 'fuel_full' or not is_trailer_quote(q)):
             raise ValueError('Alle Übergabeprüfungen müssen ausdrücklich bestätigt werden.')
         from mietwagen_checkout import is_long_rental_paid_deposit, is_onsite_quote
         paid_deposit=is_long_rental_paid_deposit(q)
         payment_evidence=(state['service'].verify_charged_deposit(hold_id) if paid_deposit else None)
         intent=(None if paid_deposit or is_onsite_quote(q) else state['service'].reconcile_deposit(hold_id))
         with state['service'].locked(h['mietfahrzeug_id']) as (db,_):
+            if declarations_for_hold(db, h):
+                raise ValueError('Ein Widerruf liegt zur Prüfung vor. Bitte diesen vor der Übergabe klären.')
             damage_payload=vehicle_damage.prepare_handover_damage(db,h,q,**damage_fields)
             record_handover(db,state['service'],hold_id,intent,
                             damage_handover=damage_payload,
@@ -1085,12 +1106,12 @@ def register(portal):
             raise ValueError('Nur bestätigte echte MOS-Buchungen können zurückgegeben werden.')
         returned_at=datetime.fromisoformat(local_slot_to_iso(
             request.form.get('returned_at',''),require_future=False))
-        odometer=parse_odometer(request.form.get('odometer_km'),label='Rückgabe')
+        odometer=parse_quote_odometer(q,request.form.get('odometer_km'),label='Rückgabe')
         with state['service'].locked(h['mietfahrzeug_id']) as (db,_):
             record_return(db,hold_id,returned_at=returned_at,
                           operator_name=request.form.get('operator_name',''),
                           odometer_km=odometer,
-                          fuel_full=request.form.get('fuel_full')=='yes',
+                          fuel_full=False if is_trailer_quote(q) else request.form.get('fuel_full')=='yes',
                           condition_recorded=request.form.get('condition_recorded')=='yes',
                           damage_free=request.form.get('damage_free')=='yes',
                           charges_resolved=request.form.get('charges_resolved')=='yes',
@@ -1297,6 +1318,8 @@ def register(portal):
                 app.logger.exception('MOS Vertragszustellung muss geprüft werden')
         from mos_operator_notice import run_cycle as deliver_operator_notices
         station_errors = deliver_operator_notices(portal, mail_cfg, cfg['origin'])
+        from mos_withdrawal import run_cycle as deliver_withdrawals
+        withdrawals = deliver_withdrawals(portal, mail_cfg, enabled=True)
         unresolved=unresolved_count(portal)
         unresolved_receipts=order_receipt_unresolved_count(portal)
         missing=len(unfinished_live_ids(portal))
@@ -1305,10 +1328,13 @@ def register(portal):
                    f'Vertragszustellungen offen oder zu prüfen: {unresolved}; ohne PDF/Versandauftrag: {missing}; '
                    f'Kautionserinnerungen versandt: {reminders["sent"]}; offen oder zu prüfen: {reminders["unresolved"]}; '
                    f'Kautionserinnerungen verspätet: {reminders["overdue"]}; '
-                   f'Kaution nach Abholzeit noch offen: {reminders["missing_deposit_overdue"]}')
+                   f'Kaution nach Abholzeit noch offen: {reminders["missing_deposit_overdue"]}; '
+                   f'Widerrufsbestätigungen versandt/offen: {withdrawals["sent"]}/{withdrawals["unresolved"]}; '
+                   f'Widerrufe fachlich zu prüfen: {withdrawals["pending_review"]}')
         # An outstanding deposit is monitored by mos-booking-reconcile and does not prevent further mail delivery.
         if (errors or station_errors or unresolved_receipts or unresolved or missing or reminders['errors']
-                or reminders['unresolved'] or reminders['overdue']):
+                or reminders['unresolved'] or reminders['overdue']
+                or withdrawals['errors'] or withdrawals['unresolved'] > withdrawals['in_progress']):
             raise click.ClickException('MOS Bestell- oder Vertragszustellung ist noch nicht abgeschlossen.')
 
     @app.cli.command('mos-booking-reconcile')
@@ -1433,6 +1459,10 @@ def register(portal):
             if len(missing_receipts)==100:
                 errors+=1  # Continue in another run; a capped scan is not all clear.
         import click
+        from mos_withdrawal import (unresolved_count as withdrawal_mail_count, pending_count as withdrawal_review_count,
+                                    in_progress_count as withdrawal_in_progress_count)
+        withdrawal_mails = max(0, withdrawal_mail_count(portal) - withdrawal_in_progress_count(portal))
+        withdrawal_reviews = withdrawal_review_count(portal)
         click.echo(f'Geprüft: {len(holds)} Reservierungen, {len(refunds)} Erstattungen, '
                    f'{len(release_ids)} Kartenfreigaben, {len(active_ids)} aktive Kartenreservierungen; '
                    f'offene Fehler: {errors}; bezahlte Checkouts ohne Webhook: {paid_without_webhook}; '
@@ -1443,10 +1473,12 @@ def register(portal):
                    f'Kaution nach Abholzeit noch offen: {deferred_deposit_overdue}; '
                    f'bezahlte Kautionsrückzahlungen vorgemerkt: {charged_refund_queue["queued"]}; '
                    f'bezahlte Kautionsrückzahlungen offen: {charged_refunds["pending"]}; '
-                   f'davon fehlgeschlagen/überfällig/unklar: {charged_refunds["failed"]}/{charged_refunds["overdue"]}/{charged_refunds["errors"]}')
+                   f'davon fehlgeschlagen/überfällig/unklar: {charged_refunds["failed"]}/{charged_refunds["overdue"]}/{charged_refunds["errors"]}; '
+                   f'Widerrufsbestätigungen offen: {withdrawal_mails}; Widerrufe zu prüfen: {withdrawal_reviews}')
         if (errors or paid_without_webhook or uncertain_checkouts or unresolved_deposits
                 or review_count or failed_refunds or clear_return_overdue or deferred_deposit_overdue
-                or charged_refunds['failed'] or charged_refunds['overdue'] or charged_refunds['errors']):
+                or charged_refunds['failed'] or charged_refunds['overdue'] or charged_refunds['errors']
+                or withdrawal_mails or withdrawal_reviews):
             raise click.ClickException('Offene Zahlungs- oder Prüffälle; Admin-Prüfung erforderlich.')
 
     @bp.get('/buchen')
@@ -1520,6 +1552,10 @@ def register(portal):
             existing=retry_existing_checkout(key,customer,signature_data)
             if existing is not None:return existing
             raise ValueError('Preis oder Regeln geändert. Bitte neue Übersicht bestätigen.')
+        if is_trailer_quote(q):
+            if request.form.get('trailer_early_performance') != 'yes':
+                raise ValueError('Bitte den vereinbarten Mietbeginn und die Hinweise zum Widerruf ausdrücklich bestätigen.')
+            q = {**q, 'trailer_early_performance': True}
         q=presign_quote(q,customer,signature_data)
         try:
             h=state['service'].reserve(key,q['vehicle_id'],datetime.fromisoformat(q['start_slot']).date().isoformat(),

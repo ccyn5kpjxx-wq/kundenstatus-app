@@ -1,6 +1,7 @@
 {% extends 'mos_public/base.html' %}
 {% block title %}Mietrechnung vorbereiten{% endblock %}
 {% block content %}
+{% set trailer = quote.vehicle_kind|default('') == 'trailer' and quote.mileage_policy|default('') == 'not_applicable' and quote.slug|default('') == 'eduard-4020' %}
 <section class="card">
   {% for category,message in get_flashed_messages(with_categories=true) %}<p role="status" class="{{ 'error' if category in ['warning','danger','error'] else '' }}">{{ message }}</p>{% endfor %}
   <p><a href="{{ url_for('mos_public.admin_bookings', hold_id=hold.id) }}">Zur Buchung</a></p>
@@ -8,7 +9,8 @@
   <p>{{ contract.customer_name }} · {{ quote.vehicle_name }}</p>
   <p>{{ quote.start_slot|mos_slot }} bis {{ quote.end_slot|mos_slot }}</p>
   <p><strong>Mietpreis einschließlich 19 % MwSt.: {{ '%.2f'|format(quote.rental_cents/100)|replace('.', ',') }} €</strong></p>
-  {% if mileage %}
+  {% if trailer %}<p>Anhängermiete gemäß unterschriebenem Vertrag und dokumentierter Rückgabe.</p>
+  {% elif mileage %}
   <dl aria-label="Kilometerabrechnung">
     <dt>Kilometerstand bei Übergabe</dt><dd>{{ mileage.handover_km }} km</dd>
     <dt>Kilometerstand bei Rückgabe</dt><dd>{{ mileage.return_km }} km</dd>
@@ -33,11 +35,11 @@
     <form method="post" action="{{ url_for('mos_rental_invoice.refresh',hold_id=hold.id) }}">{{ csrf_field()|safe }}<button class="secondary">Rechnungsstatus abgleichen</button></form>
     {% if invoice.remote_id %}<p><a class="button secondary" href="{{ url_for('mos_rental_invoice.print_invoice',hold_id=hold.id) }}" target="_blank" rel="noopener">Rechnung ausdrucken</a></p><p>Das Original-PDF öffnet sich, sobald dieser Beleg in Lexware fertiggestellt ist. Drucken Sie es über die Druckfunktion des PDF-Fensters.</p>{% endif %}
   {% elif not eligible %}
-    <p class="error" role="alert">{% if mileage_error %}<strong>Rechnung erst nach dokumentierter Rückgabe möglich.</strong> {{ mileage_error }}{% else %}{{ lock_reason or 'Rechnung erst nach dokumentierter Übergabe und Rückgabe mit gültigen Kilometerständen vorbereiten.' }}{% endif %}</p>
+    <p class="error" role="alert">{% if mileage_error %}<strong>Rechnung erst nach dokumentierter Rückgabe möglich.</strong> {{ mileage_error }}{% else %}{{ lock_reason or ('Rechnung erst nach dokumentierter Übergabe und Rückgabe vorbereiten.' if trailer else 'Rechnung erst nach dokumentierter Übergabe und Rückgabe mit gültigen Kilometerständen vorbereiten.') }}{% endif %}</p>
   {% elif not configured %}
     <p class="error">Die Lexware-Verbindung ist noch nicht eingerichtet.</p>
   {% else %}
-    <p>Prüfen Sie Rechnungsanschrift und Kilometerabrechnung. Mietpreis, Inklusivkilometer und Mehrkilometertarif stammen aus dem unterschriebenen Vertrag. Erst Ihr Klick erstellt einen Entwurf in Lexware. Es wird keine E-Mail versendet.</p>
+    <p>{% if trailer %}Prüfen Sie Rechnungsanschrift und vereinbarten Mietpreis aus dem unterschriebenen Vertrag.{% else %}Prüfen Sie Rechnungsanschrift und Kilometerabrechnung. Mietpreis, Inklusivkilometer und Mehrkilometertarif stammen aus dem unterschriebenen Vertrag.{% endif %} Erst Ihr Klick erstellt einen Entwurf in Lexware. Es wird keine E-Mail versendet.</p>
     <form method="post" action="{{ url_for('mos_rental_invoice.create',hold_id=hold.id) }}">
       {{ csrf_field()|safe }}
       <label>Name / Firma<input name="name" value="{{ billing.name|default('') }}" required maxlength="150" autocomplete="organization"></label>
@@ -45,7 +47,7 @@
       <label>Postleitzahl<input name="zip" value="{{ billing.zip|default('') }}" required pattern="[0-9]{5}" maxlength="5" inputmode="numeric" autocomplete="postal-code"></label>
       <label>Ort<input name="city" value="{{ billing.city|default('') }}" required maxlength="100" autocomplete="address-level2"></label>
       <p>Land: Deutschland</p>
-      <label><input type="checkbox" name="reviewed" value="yes" required> Empfänger, Kilometerabrechnung und Rechnungsbetrag geprüft. Für diesen Mietvorgang wurde noch keine Rechnung anderweitig erstellt.</label>
+      <label><input type="checkbox" name="reviewed" value="yes" required> Empfänger, {{ 'Mietpreis' if trailer else 'Kilometerabrechnung' }} und Rechnungsbetrag geprüft. Für diesen Mietvorgang wurde noch keine Rechnung anderweitig erstellt.</label>
       <button>Rechnungsentwurf erstellen</button>
     </form>
   {% endif %}

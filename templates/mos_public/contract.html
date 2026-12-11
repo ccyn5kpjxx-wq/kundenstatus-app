@@ -1,5 +1,6 @@
 {% if contract and not deposit_link_access|default(false) %}
 {% set onsite = contract.payment_method|default('online') == 'onsite' %}
+{% set trailer = contract.vehicle_kind|default('') == 'trailer' and contract.mileage_policy|default('') == 'not_applicable' and contract.slug|default('') == 'eduard-4020' %}
 {% macro contract_euro(cents) %}{{ '%.2f'|format(cents/100)|replace('.', ',') }} €{% endmacro %}
 <section class="card signed-contract" id="mietvertrag">
   {% if contract.test_only %}<p class="small muted">TEST · Keine echte Anmietung</p>{% endif %}
@@ -28,6 +29,7 @@
       {% if contract.customer_phone|default('') %}<div><dt>Telefonnummer des Mieters</dt><dd>{{ contract.customer_phone }}</dd></div>{% endif %}
       {% if contract.customer_birthdate|default('') %}<div><dt>Geburtsdatum des Mieters</dt><dd>{{ contract.customer_birthdate[8:10] }}.{{ contract.customer_birthdate[5:7] }}.{{ contract.customer_birthdate[:4] }}</dd></div>{% endif %}
       <div><dt>Fahrzeug</dt><dd>{{ contract.vehicle_name }}</dd></div>
+      {% if trailer %}<div><dt>Anhängerdaten</dt><dd>Zulässiges Gesamtgewicht 3.000 kg · Ladefläche 4,06 × 2,00 m · Tandem mit 2 Achsen und Rampen.</dd></div>{% endif %}
       <div><dt>Kennzeichen / FIN</dt><dd>{{ contract.vehicle_plate or 'Wird vor Übergabe mitgeteilt' }}{% if contract.vehicle_vin %} · {{ contract.vehicle_vin }}{% endif %}</dd></div>
       <div><dt>Abholung</dt><dd>{{ contract.start_slot|mos_slot }}</dd></div>
       <div><dt>Rückgabe</dt><dd>{{ contract.end_slot|mos_slot }}</dd></div>
@@ -46,7 +48,8 @@
         <div class="contract-total"><dt>{{ 'Gesamtzahlung' if h.status == 'confirmed' else 'Vorgesehener Zahlbetrag' }}</dt><dd>{{ contract_euro(contract.amount_cents) }}</dd></div>
       {% endif %}
       <div><dt>Vertragliche Selbstbeteiligung</dt><dd>{{ contract_euro(contract.deductible_cents) }} gemäß den Mietbedingungen</dd></div>
-      <div><dt>Kilometer</dt><dd>{{ contract.included_km }} km inklusive · {{ contract_euro(contract.extra_km_cents) }} je Mehrkilometer</dd></div>
+      {% if not trailer %}<div><dt>Kilometer</dt><dd>{{ contract.included_km }} km inklusive · {{ contract_euro(contract.extra_km_cents) }} je Mehrkilometer</dd></div>{% endif %}
+      {% if trailer %}<div><dt>Möglicher Mietbeginn während der Widerrufsfrist</dt><dd>{% if contract.trailer_early_performance %}Ausdrücklich verlangt und zugestimmt, falls der Abholtermin in die Widerrufsfrist fällt. Kenntnis bestätigt, dass das Widerrufsrecht erst bei vollständiger Vertragserfüllung durch den Vermieter erlischt und bei vorherigem Widerruf unter den gesetzlichen Voraussetzungen ein angemessener anteiliger Wertersatz anfällt.{% else %}Nicht bestätigt.{% endif %}</dd></div>{% endif %}
     </dl>
   </details>
   {% if contract.vehicle_damage_policy|default('') == 'vehicle_damage_v1' %}

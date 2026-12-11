@@ -26,6 +26,14 @@ LEGACY_LESSOR_ADDRESS = LEGACY_BUSINESS_ADDRESS
 OFFER_NAME = 'Autovermietung MOS'
 
 
+def validate_trailer_spec(spec):
+    expected = {'gross_weight_kg': 3000, 'bed_length_m': '4.06', 'bed_width_m': '2.00', 'axles': 2, 'ramps': True}
+    if (not isinstance(spec, dict) or set(spec) != set(expected)
+            or any(type(spec[key]) is not type(value) or spec[key] != value for key, value in expected.items())):
+        raise ValueError('Die Angaben zum Eduard-Anhänger müssen vor der Buchung geprüft werden.')
+    return dict(spec)
+
+
 def valid_lessor_contact(email, phone):
     return (isinstance(email, str) and isinstance(phone, str)
             and len(email) <= 254
@@ -46,6 +54,11 @@ def init_schema(db):
 def snapshot(payload):
     """The signed terms contain only details known and displayed before payment."""
     q, customer = payload['quote'], payload['customer']
+    from mos_booking.fleet import is_trailer_quote, validate_vehicle_policy
+    validate_vehicle_policy(q)
+    trailer = is_trailer_quote(q)
+    if trailer and (q.get('included_km') is not None or q.get('extra_km_cents') is not None):
+        raise ValueError('Für den Anhänger gelten keine Kilometerabrechnung oder Kilometerpreise.')
     if q.get('accepted_terms') is not True:
         raise ValueError('Die Mietbedingungen wurden bei der Buchung nicht bestätigt.')
     if q.get('payment_method') == 'onsite' or q.get('deposit_method') == 'pay_at_pickup':
@@ -98,6 +111,15 @@ def snapshot(payload):
         'terms_version': q['rules_version'], 'terms_text': q['terms_text'],
         'test_only': q['test_only'],
     }
+    if trailer:
+        spec = validate_trailer_spec(q.get('trailer_spec'))
+        if (type(q.get('trailer_early_performance_required')) is not bool
+                or q['trailer_early_performance_required'] is not True
+                or type(q.get('trailer_early_performance')) is not bool):
+            raise ValueError('Die Erklärung zum möglichen Mietbeginn während der Widerrufsfrist muss geprüft werden.')
+        contract.update(slug=q['slug'], vehicle_kind='trailer', mileage_policy='not_applicable', trailer_spec=dict(spec),
+                        trailer_early_performance_required=q['trailer_early_performance_required'],
+                        trailer_early_performance=q['trailer_early_performance'])
     # Preserve hashes of already signed contracts. New deposit/cancellation
     # fields are signed only when they were present in the displayed quote.
     if q.get('cash_at_pickup') is True and q.get('payment_method') == 'onsite':
@@ -187,6 +209,8 @@ def _slot(value):
 def render_pdf(contract, signed_at, signature, document_hash, signature_record_hash, reference):
     """Render the confirmed contract once and keep its exact PDF bytes in the DB."""
     from reportlab.lib.pagesizes import A4
+    from mos_booking.fleet import is_trailer_quote
+    trailer = is_trailer_quote(contract)
 
     output = BytesIO()
     doc = SimpleDocTemplate(output, pagesize=A4, rightMargin=46, leftMargin=46,
@@ -236,6 +260,9 @@ def render_pdf(contract, signed_at, signature, document_hash, signature_record_h
         ('Mietdauer / Tagessatz', f"{contract['days']} Miettag(e) / {_eur(contract['daily_cents'])}"),
         ('Mietpreis inkl. MwSt.', _eur(contract['rental_cents'])),
     ]
+    if trailer:
+        rows += [('Zulässiges Gesamtgewicht', '3.000 kg'), ('Ladefläche', '4,06 × 2,00 m'),
+                 ('Ausführung', 'Tandem, 2 Achsen, mit Rampen')]
     onsite = contract.get('payment_method') == 'onsite'
     if onsite:
         pickup_text = contract.get('pickup_payment_note')
@@ -270,16 +297,23 @@ def render_pdf(contract, signed_at, signature, document_hash, signature_record_h
                       'Nach dokumentierter unbeanstandeter Rückgabe veranlassen wir die vollständige Erstattung '
                       'spätestens binnen zwei Werktagen auf das ursprünglich verwendete Zahlungsmittel. '
                       'Die Bank kann die Gutschrift später anzeigen.')]
-    rows += [
-        ('Vertragliche Selbstbeteiligung', _eur(contract['deductible_cents'])),
-        ('Freikilometer', str(contract['included_km']) + ' km'),
-        ('Mehrkilometer', _eur(contract['extra_km_cents']) + ' pro km'),
-    ]
+    rows += [('Vertragliche Selbstbeteiligung', _eur(contract['deductible_cents']))]
+    if not trailer:
+        rows += [('Freikilometer', str(contract['included_km']) + ' km'),
+                 ('Mehrkilometer', _eur(contract['extra_km_cents']) + ' pro km')]
     table = Table([[para(k, 'MOSSmall'), para(v, 'MOSSmall')] for k, v in rows], colWidths=[185, 300], hAlign='LEFT')
     table.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP'), ('ROWBACKGROUNDS', (0, 0), (-1, -1), [colors.white, colors.HexColor('#f5f3ee')]),
                                ('LEFTPADDING', (0, 0), (-1, -1), 7), ('RIGHTPADDING', (0, 0), (-1, -1), 7),
                                ('TOPPADDING', (0, 0), (-1, -1), 4), ('BOTTOMPADDING', (0, 0), (-1, -1), 4)]))
     story.append(table)
+    if trailer:
+        story.append(para('Bei der persönlichen Übergabe werden die erforderliche Fahrberechtigung, '
+                          'das geeignete Zugfahrzeug und der Zustand des Anhängers geprüft. '
+                          'Die zulässigen Gewichte und die sichere Beladung sind einzuhalten.', 'MOSBody'))
+        from mos_booking.trailer_terms import EARLY_PERFORMANCE_TEXT
+        story.append(para('Erklärung zum möglichen Mietbeginn während der Widerrufsfrist', 'MOSSection'))
+        story.append(para(('Ausdrücklich bestätigt: ' + EARLY_PERFORMANCE_TEXT)
+                          if contract['trailer_early_performance'] else 'Nicht bestätigt.'))
     if 'vehicle_damage_policy' in contract:
         from mos_damage_document import damage_flowables
         story += damage_flowables(contract['previous_damage_snapshot'], heading_style=styles['MOSSection'],
@@ -336,6 +370,7 @@ def render_pdf(contract, signed_at, signature, document_hash, signature_record_h
 
 def presign_quote(quote, customer, data_url):
     """Validate the drawn signature before reserving inventory or opening Stripe."""
+    _require_trailer_consent(quote)
     signature = signature_png(data_url)
     prepared = {**quote, 'accepted_terms': True}
     contract = snapshot({'quote': prepared, 'customer': customer})
@@ -356,6 +391,7 @@ def signature_record_hash(contract_hash, signed_at, signature):
 def signed_payload(payload):
     """Check that a hold still contains the exact signed pre-payment snapshot."""
     quote = payload['quote']
+    _require_trailer_consent(quote)
     if not quote.get('signature_png_base64') or not quote.get('signed_at'):
         raise ValueError('Bitte das Buchungsangebot vor der Zahlung unterschreiben.')
     signature = signature_png('data:image/png;base64,' + quote['signature_png_base64'])
@@ -369,6 +405,14 @@ def signed_payload(payload):
     if quote.get('signature_record_hash') != signature_record_hash(digest, quote['signed_at'], signature):
         raise ValueError('Der Unterschriftsnachweis stimmt nicht mit der Buchung überein.')
     return contract, digest, signature
+
+
+def _require_trailer_consent(quote):
+    from mos_booking.fleet import is_trailer_quote, validate_vehicle_policy
+    validate_vehicle_policy(quote)
+    if is_trailer_quote(quote) and (quote.get('trailer_early_performance') is not True
+                                   or quote.get('trailer_early_performance_required') is not True):
+        raise ValueError('Bitte den möglichen Mietbeginn während der Widerrufsfrist ausdrücklich verlangen und bestätigen.')
 
 
 def finalize(portal, hold_id):

@@ -21,7 +21,7 @@
 {% block content %}
 {% set mixed_deposit = booking_config.long_rental_deposit_method|default('') == 'charge_with_rent_refund_after_return' and max_days|default(5) > 5 %}
 <div class="entry-intro">
-  <h1>Mietwagen buchen<span>.</span></h1>
+  <h1>{{ 'Mietwagen und Anhänger buchen' if 'eduard-4020' in listings else 'Mietwagen buchen' }}<span>.</span></h1>
   <p>Wähle dein Fahrzeug, deinen Mietzeitraum und wie du bezahlen möchtest. Bei Mietbeginn musst du mindestens 21 Jahre alt sein.</p>
 </div>
 
@@ -56,14 +56,17 @@
                   <img src="{{ url_for('static', filename='mietwagen/ducato-hersteller.jpg') }}" alt="" width="820" height="460">
                 {% elif slug in ('i10', 'kona') %}
                   <img src="{{ url_for('static', filename='mos-portal/' ~ slug ~ '.webp') }}" alt="" width="1100" height="619">
+                {% elif slug == 'eduard-4020' %}
+                  <svg viewBox="0 0 360 160" aria-hidden="true" style="width:100%;height:auto;max-height:160px"><g fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round"><path d="M40 43h236v64H40zM276 101l55 15M62 43v-9h190v9M40 107H20"/><circle cx="103" cy="115" r="18"/><circle cx="161" cy="115" r="18"/><path d="M40 76H17M17 76v39"/></g></svg>
                 {% endif %}
                 <span class="entry-selector" aria-hidden="true"></span>
               </span>
               <span class="entry-vehicle-copy">
-                {% if slug == 'i10' %}<span class="entry-category">Kleinwagen</span>{% elif slug == 'kona' %}<span class="entry-category">Kompakt-SUV</span>{% elif slug in ('doblo-xl', 'ducato') %}<span class="entry-category">Transporter</span>{% endif %}
+                {% if slug == 'i10' %}<span class="entry-category">Kleinwagen</span>{% elif slug == 'kona' %}<span class="entry-category">Kompakt-SUV</span>{% elif slug in ('doblo-xl', 'ducato') %}<span class="entry-category">Transporter</span>{% elif slug == 'eduard-4020' %}<span class="entry-category">Tandem-Anhänger</span>{% endif %}
                 <strong class="entry-model-name">{{ name }}</strong>
+                {% if slug == 'eduard-4020' %}<span>3.000 kg zul. Gesamtgewicht · 4,06 × 2,00 m Ladefläche · 2 Achsen · Rampen</span>{% endif %}
                 {% if rate.daily_cents is defined %}
-                  <span class="entry-rate"><b>{{ euro(rate.daily_cents) }}</b> / Tag</span>
+                  <span class="entry-rate"><b>{{ euro(rate.daily_cents) }}</b> / {{ '24 h' if slug == 'eduard-4020' else 'Tag' }}</span>
                   {% if rate.discount_after_days is defined and rate.discount_cents is defined %}
                     <span class="entry-discount">Ab {{ rate.discount_after_days }} Miettagen {{ euro(rate.discount_cents) }} / Tag</span>
                   {% endif %}
@@ -72,7 +75,7 @@
             </button>
           {% endfor %}
         </div>
-        <p class="entry-fineprint">Preise inkl. MwSt.{% if booking_config.included_km_day %} und {{ booking_config.included_km_day }} km pro Miettag{% endif %}. <span id="entry-photo-credit" hidden>Fahrzeugbilder der Hersteller.</span></p>
+        <p class="entry-fineprint">Preise inkl. MwSt.{% if booking_config.included_km_day %}. Bei Autos sind {{ booking_config.included_km_day }} km pro Miettag enthalten{% endif %}. <span id="entry-photo-credit" hidden>Fahrzeugbilder der Hersteller.</span></p>
       </section>
 
       <section class="entry-panel" aria-labelledby="entry-period-title">

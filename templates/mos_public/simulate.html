@@ -4,18 +4,19 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='mos-portal/status.css') }}">
 {% endblock %}
 {% block content %}
+{% set trailer = q.vehicle_kind|default('') == 'trailer' and q.mileage_policy|default('') == 'not_applicable' and q.slug|default('') == 'eduard-4020' %}
 <section class="card followup-panel">
   <h1>Offline-Testzahlung</h1>
   <h2>{{ q.vehicle_name }}</h2>
   <p>{{ q.start_slot|mos_slot }} bis {{ q.end_slot|mos_slot }}</p>
   <div class="followup-amount"><span>Testbetrag inkl. MwSt.</span><strong>{{ '%.2f'|format(q.amount_cents/100)|replace('.', ',') }} €</strong></div>
-  <p>{{ q.included_km }} Freikilometer. Weitere Kilometer {{ '%.2f'|format(q.extra_km_cents/100)|replace('.', ',') }} €/km.</p>
+  {% if not trailer %}<p>{{ q.included_km }} Freikilometer. Weitere Kilometer {{ '%.2f'|format(q.extra_km_cents/100)|replace('.', ',') }} €/km.</p>{% else %}<p>Zulässiges Gesamtgewicht 3.000 kg · Ladefläche 4,06 × 2,00 m · Tandem mit 2 Achsen und Rampen.</p>{% endif %}
   {% if q.long_rental_deposit_policy|default('') == 'paid_at_booking_v1' %}
     <p>Synthetischer Gesamtbetrag: {{ '%.2f'|format(q.rental_cents/100)|replace('.', ',') }} € Miete + {{ '%.2f'|format(q.deposit_charged_cents/100)|replace('.', ',') }} € rückzahlbare Kaution. Die Erstattung nach ordnungsgemäßer oder vollständig geklärter Rückgabe wird ebenfalls nur simuliert.</p>
   {% else %}
     <p>Kaution 500 € separat, hier nicht eingezogen.</p>
   {% endif %}
-  <p>Selbstbeteiligung 1.000 €, Versicherungsumfang ungeprüft.</p>
+  <p>Selbstbeteiligung {{ '%.2f'|format(q.deductible_cents/100)|replace('.', ',') }} €, Versicherungsumfang ungeprüft.</p>
   <details class="terms-disclosure"><summary>Mietbedingungen für diesen Test</summary><div class="terms">{{ q.terms_text }}</div></details>
   <p>Keine Kartendaten eingeben. Mit der Bestätigung wird eine synthetische Zahlung mit signiertem Testereignis erzeugt.</p>
   <form method="post">{{ csrf_field()|safe }}<button>Testzahlung bestätigen – keine echte Zahlung</button></form>

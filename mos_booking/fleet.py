@@ -8,8 +8,31 @@ LISTINGS = {
     "i10": "Hyundai i10",
     "doblo-xl": "Fiat Doblò XL",
     "ducato": "Fiat Ducato Kastenwagen",
+    "eduard-4020": "Eduard 4020 GD Anhänger · 3.000 kg",
 }
 REQUIRED_MODELS = {"kona", "i10"}
+TRAILER_SLUG = 'eduard-4020'
+TRAILER_KIND = 'trailer'
+
+
+def is_trailer_quote(quote):
+    return (isinstance(quote,dict) and quote.get('slug')==TRAILER_SLUG
+            and quote.get('vehicle_kind')==TRAILER_KIND
+            and quote.get('mileage_policy')=='not_applicable')
+
+
+def validate_vehicle_policy(quote):
+    if not isinstance(quote,dict):raise ValueError('Fahrzeugart und Kilometerregel müssen geprüft werden.')
+    marked=(quote.get('slug')==TRAILER_SLUG or 'vehicle_kind' in quote or 'mileage_policy' in quote)
+    if marked and (not is_trailer_quote(quote) or quote.get('included_km') is not None
+                   or quote.get('extra_km_cents') is not None):
+        raise ValueError('Die Anhängerbuchung benötigt Fahrzeugart, zugehöriges Modell und die ausdrückliche Regel ohne Kilometerabrechnung.')
+    return True
+
+
+def listing_kind(slug):
+    if slug not in LISTINGS:raise ValueError('Unbekanntes Mietfahrzeug.')
+    return TRAILER_KIND if slug==TRAILER_SLUG else 'car'
 
 
 def valid_booking_fleet(fleet):
@@ -28,6 +51,11 @@ def is_doblo_xl(name):
 
 
 def matches_listing_model(slug, name):
+    if slug == TRAILER_SLUG:
+        if not isinstance(name,str):return False
+        normalized=unicodedata.normalize('NFKD',name).encode('ascii','ignore').decode().casefold()
+        return bool(re.search(r'eduard[\s-]*4020[\s-]*gd',normalized)
+                    and re.search(r'(?:\b3[ .]?000\s*(?:kg)?\b|\b3(?:[.,]0)?\s*t\b)',normalized))
     if slug == "doblo-xl":
         return is_doblo_xl(name)
     if slug == "ducato":

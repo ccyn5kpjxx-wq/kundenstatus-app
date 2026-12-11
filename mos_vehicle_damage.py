@@ -236,7 +236,14 @@ def prepare_handover_damage(db,hold,q,*,reviewed,expected_hash,signature_data=''
             or not hmac.compare_digest(context['current_hash'],expected_hash)):
         raise ValueError('Die Vorschadenliste wurde geändert. Seite neu laden und den aktuellen Zustand erneut prüfen.')
     from mos_mileage import odometer
-    odometer(handover_odometer_km,label='Übergabe')
+    from mos_booking.fleet import is_trailer_quote, validate_vehicle_policy
+    validate_vehicle_policy(q)
+    trailer = is_trailer_quote(q)
+    if trailer:
+        if handover_odometer_km is not None:
+            raise ValueError('Für den Anhänger darf kein Kilometerstand erfasst werden.')
+    else:
+        odometer(handover_odometer_km,label='Übergabe')
     operator_name=_text(operator_name,'Verantwortliche Person',2,100)
     contract,digest,contract_at=_contract(db,hold,q)
     if hold.get('status')!='confirmed' or type(hold.get('mietvorgang_id')) is not int or hold['mietvorgang_id']<=0:
@@ -253,7 +260,7 @@ def prepare_handover_damage(db,hold,q,*,reviewed,expected_hash,signature_data=''
         if _same_signature(encoded,_booking_signature(db,hold,q)):
             raise ValueError('Die frühere Buchungsunterschrift darf nicht für geänderte Vorschäden wiederverwendet werden. Bitte neu unterschreiben.')
         signed_at=moment.isoformat()
-    return {'policy':POLICY,'hold_id':hold['id'],'vehicle_id':hold['mietfahrzeug_id'],
+    payload = {'policy':POLICY,'hold_id':hold['id'],'vehicle_id':hold['mietfahrzeug_id'],
         'rental_id':hold['mietvorgang_id'],'customer_name':contract['customer_name'],
         'vehicle_name':contract['vehicle_name'],'vehicle_plate':contract['vehicle_plate'],
         'contract_sha256':digest,'signed_contract_at':contract_at,
@@ -261,6 +268,10 @@ def prepare_handover_damage(db,hold,q,*,reviewed,expected_hash,signature_data=''
         'reviewed_at':moment.isoformat(),'previous_damage_snapshot':context['current'],
         'previous_damage_sha256':context['current_hash'],'signed_previous_damage_snapshot':context['signed'],
         'needs_signature':context['needs_signature'],'signed_at':signed_at,'signature_png_base64':encoded}
+    if trailer:
+        payload.update(slug=q['slug'], vehicle_kind='trailer', mileage_policy='not_applicable',
+                       trailer_spec=dict(contract['trailer_spec']))
+    return payload
 
 
 def _validate_payload(payload):
@@ -269,7 +280,14 @@ def _validate_payload(payload):
         _vehicle_id(payload['vehicle_id'])
         if type(payload['rental_id']) is not int or payload['rental_id']<=0:raise ValueError()
         from mos_mileage import odometer
-        odometer(payload['handover_odometer_km'],label='Übergabe')
+        from mos_booking.fleet import is_trailer_quote, validate_vehicle_policy
+        validate_vehicle_policy(payload)
+        if is_trailer_quote(payload):
+            if payload['handover_odometer_km'] is not None:raise ValueError()
+            from mos_public_contract import validate_trailer_spec
+            validate_trailer_spec(payload.get('trailer_spec'))
+        else:
+            odometer(payload['handover_odometer_km'],label='Übergabe')
         for key in ('customer_name','vehicle_name','operator_name'):
             _text(payload[key],key,2,200)
         plate=payload['vehicle_plate']
@@ -303,6 +321,10 @@ def validate_handover_damage(db,hold,q,payload,*,odometer_km=None,operator_name=
     if not timedelta(0)<=moment-reviewed<=timedelta(minutes=10):
         raise ValueError('Die Zustandsprüfung und gegebenenfalls neue Unterschrift müssen unmittelbar vor der Übergabe erfolgen.')
     context=handover_context(db,hold,q);contract,digest,contract_at=_contract(db,hold,q)
+    from mos_booking.fleet import is_trailer_quote
+    if (is_trailer_quote(payload) != is_trailer_quote(q)
+            or is_trailer_quote(q) and payload.get('trailer_spec') != contract.get('trailer_spec')):
+        raise ValueError('Anhängerangaben und gebuchte Vertragsfassung passen nicht zusammen.')
     if (payload['hold_id']!=hold['id'] or payload['vehicle_id']!=hold['mietfahrzeug_id']
             or payload['rental_id']!=hold['mietvorgang_id'] or payload['contract_sha256']!=digest
             or payload['signed_contract_at']!=contract_at
@@ -377,6 +399,9 @@ def read_handover_damage(db,hold_id):
         handed_at=_time(handed['handed_at'],'Schlüsselübergabe')
         if not timedelta(0)<=handed_at-reviewed<=timedelta(minutes=10):raise ValueError()
         contract,digest,contract_at=_contract(db,dict(hold),json.loads(hold['payload'])['quote'])
+        from mos_booking.fleet import is_trailer_quote
+        if (is_trailer_quote(payload) != is_trailer_quote(contract)
+                or is_trailer_quote(contract) and payload.get('trailer_spec') != contract.get('trailer_spec')):raise ValueError()
         if (digest!=payload['contract_sha256'] or contract_at!=payload['signed_contract_at']
                 or any(contract[key]!=payload[key] for key in ('customer_name','vehicle_name','vehicle_plate'))):raise ValueError()
         if (payload['needs_signature'] and _same_signature(payload['signature_png_base64'],_booking_signature(

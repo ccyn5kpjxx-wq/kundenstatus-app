@@ -7,7 +7,8 @@ never charges a card, captures a deposit, or creates a customer invoice.
 from datetime import datetime, timedelta, timezone
 import json
 from zoneinfo import ZoneInfo
-from mos_mileage import calculate, odometer
+from mos_mileage import calculate, quote_odometer, ensure_optional_odometer
+from mos_booking.fleet import is_trailer_quote, validate_vehicle_policy
 
 
 BERLIN = ZoneInfo('Europe/Berlin')
@@ -44,12 +45,13 @@ def init_schema(db):
     db.execute('''CREATE TABLE IF NOT EXISTS miet_checkout_returns (
         hold_id TEXT PRIMARY KEY, mietvorgang_id INTEGER NOT NULL UNIQUE,
         returned_at TEXT NOT NULL, recorded_at TEXT NOT NULL,
-        operator_name TEXT NOT NULL, odometer_km INTEGER NOT NULL,
+        operator_name TEXT NOT NULL, odometer_km INTEGER,
         fuel_full INTEGER NOT NULL, condition_recorded INTEGER NOT NULL,
         damage_free INTEGER NOT NULL, charges_resolved INTEGER NOT NULL,
         no_objection INTEGER NOT NULL, protocol_ref TEXT NOT NULL,
         note TEXT NOT NULL, late_review_cents BIGINT NOT NULL,
         extra_km_review_cents BIGINT NOT NULL)''')
+    ensure_optional_odometer(db,'miet_checkout_returns')
     db.execute('''CREATE TABLE IF NOT EXISTS miet_checkout_return_clearances (
         hold_id TEXT PRIMARY KEY, cleared_at TEXT NOT NULL,
         operator_name TEXT NOT NULL, evidence_ref TEXT NOT NULL,
@@ -88,6 +90,7 @@ def deposit_release_eligible(db, hold_id, rental_id):
     eligible = bool(returned['no_objection'] or clearance)
     hold = db.execute('SELECT payload FROM miet_checkout_holds WHERE id=?', (hold_id,)).fetchone()
     quote = json.loads(hold['payload'])['quote'] if hold else {}
+    validate_vehicle_policy(quote)
     if quote.get('long_rental_deposit_policy') != 'paid_at_booking_v1':
         return eligible  # Preserve all historical release decisions.
     from mietwagen_checkout import is_long_rental_paid_deposit
@@ -104,11 +107,11 @@ def deposit_release_eligible(db, hold_id, rental_id):
             or returned['condition_recorded'] != 1):
         return False
     if returned['no_objection']:
-        return bool(returned['fuel_full'] == 1 and returned['damage_free'] == 1
+        return bool((is_trailer_quote(quote) or returned['fuel_full'] == 1) and returned['damage_free'] == 1
                     and (not (returned['late_review_cents'] or returned['extra_km_review_cents'])
                          or (returned['charges_resolved'] == 1 and len(returned['note'].strip()) >= 3)))
-    return bool(clearance and all(clearance[name] == 1 for name in
-                ('fuel_resolved', 'damage_resolved', 'time_km_resolved'))
+    return bool(clearance and (is_trailer_quote(quote) or clearance['fuel_resolved'] == 1)
+                and all(clearance[name] == 1 for name in ('damage_resolved', 'time_km_resolved'))
                 and 2 <= len(clearance['operator_name'].strip()) <= 100
                 and 3 <= len(clearance['evidence_ref'].strip()) <= 100
                 and 5 <= len(clearance['note'].strip()) <= 1000)
@@ -272,7 +275,11 @@ def record(db, hold_id, *, returned_at, operator_name, odometer_km,
     prior = existing(db, hold_id)
     if prior:
         return prior
-    odometer_km = odometer(odometer_km, label='Rückgabe')
+    early_hold=db.execute('SELECT payload FROM miet_checkout_holds WHERE id=?',(hold_id,)).fetchone()
+    early_quote=json.loads(early_hold['payload'])['quote'] if early_hold else {}
+    validate_vehicle_policy(early_quote)
+    trailer=is_trailer_quote(early_quote)
+    odometer_km = quote_odometer(early_quote,odometer_km,label='Rückgabe')
     now = now or datetime.now(timezone.utc)
     if (not isinstance(returned_at, datetime) or returned_at.tzinfo is None
             or now.tzinfo is None or returned_at > now):
@@ -285,7 +292,7 @@ def record(db, hold_id, *, returned_at, operator_name, odometer_km,
             or type(damage_free) is not bool or type(charges_resolved) is not bool
             or type(no_objection) is not bool or not condition_recorded
             or len(note) > 1000 or (not no_objection and len(note) < 3)
-            or (no_objection and not (fuel_full and damage_free))):
+            or (no_objection and not (damage_free and (trailer or fuel_full)))):
         raise ValueError('Rückgabezeit, Kilometer, Tank, Zustand und Prüfvermerk vollständig dokumentieren.')
     hold = db.execute('SELECT * FROM miet_checkout_holds WHERE id=?', (hold_id,)).fetchone()
     if not hold or hold['status'] != 'confirmed' or not hold['mietvorgang_id']:
@@ -301,14 +308,14 @@ def record(db, hold_id, *, returned_at, operator_name, odometer_km,
             or not rental or rental['mietfahrzeug_id'] != hold['mietfahrzeug_id']
             or rental['status'] != 'aktiv' or rental['rueckgabe_datum']):
         raise ValueError('Schlüsselübergabe, aktive Miete und Rückgabe-Kilometerstand prüfen.')
-    handover_km = odometer(handover['odometer_km'], label='Übergabe')
+    handover_km = quote_odometer(quote,handover['odometer_km'],label='Übergabe')
     try:
         handed_at = datetime.fromisoformat(handover['handed_at'])
         if handed_at.tzinfo is None:
             raise ValueError()
     except (ValueError, TypeError) as exc:
         raise ValueError('Zeitpunkt der Schlüsselübergabe im Protokoll prüfen.') from exc
-    if returned_at < handed_at or odometer_km < handover_km:
+    if returned_at < handed_at or not trailer and odometer_km < handover_km:
         raise ValueError('Schlüsselübergabe, aktive Miete und Rückgabe-Kilometerstand prüfen.')
     try:
         end = datetime.fromisoformat(quote['end_slot'])
@@ -353,10 +360,13 @@ def record_vehicle_readiness(db, hold_id, *, operator_name, evidence_ref, note,
                        (hold_id,)).fetchone()
     hold = db.execute('SELECT status,mietfahrzeug_id,mietvorgang_id,payload FROM miet_checkout_holds WHERE id=?',
                       (hold_id,)).fetchone()
+    quote=json.loads(hold['payload'])['quote'] if hold else {}
+    validate_vehicle_policy(quote)
+    trailer=is_trailer_quote(quote)
     if (not returned or returned['no_objection'] or not block or not hold
             or hold['status']!='confirmed' or hold['mietvorgang_id']!=returned['mietvorgang_id']
             or hold['mietfahrzeug_id']!=block['mietfahrzeug_id']
-            or json.loads(hold['payload'])['quote'].get('test_only') is not False
+            or quote.get('test_only') is not False
             or not db.execute("SELECT id FROM mietvorgaenge WHERE id=? AND status='zurueck'",
                               (returned['mietvorgang_id'],)).fetchone()):
         raise ValueError('Nur ein beanstandet zurückgegebenes echtes MOS-Fahrzeug kann betrieblich freigegeben werden.')
@@ -365,17 +375,18 @@ def record_vehicle_readiness(db, hold_id, *, operator_name, evidence_ref, note,
     note = note.strip() if isinstance(note,str) else ''
     if (not 2<=len(operator_name)<=100 or not 3<=len(evidence_ref)<=100
             or not 5<=len(note)<=1000
-            or not all((fuel_ready is True,damage_ready is True,
-                        cleaned is True,safe_to_rent is True))):
-        raise ValueError('Tank, Schäden, Aufbereitung und Fahrbereitschaft mit Beleg prüfen.')
+            or type(fuel_ready) is not bool or not (trailer or fuel_ready)
+            or not all((damage_ready is True,cleaned is True,safe_to_rent is True))):
+        raise ValueError('Schäden, Aufbereitung und sichere Vermietbarkeit mit Beleg prüfen.' if trailer else
+                         'Tank, Schäden, Aufbereitung und Fahrbereitschaft mit Beleg prüfen.')
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None or now < datetime.fromisoformat(returned['recorded_at']):
         raise ValueError('Betriebsfreigabezeit muss nach Rückgabeprotokoll liegen.')
     db.execute('''INSERT INTO miet_checkout_vehicle_readiness
         (hold_id,released_at,operator_name,evidence_ref,note,
          fuel_ready,damage_ready,cleaned,safe_to_rent)
-        VALUES (?,?,?,?,?,1,1,1,1) RETURNING hold_id''',
-        (hold_id,now.astimezone(timezone.utc).isoformat(),operator_name,evidence_ref,note)).fetchone()
+        VALUES (?,?,?,?,?,?,1,1,1) RETURNING hold_id''',
+        (hold_id,now.astimezone(timezone.utc).isoformat(),operator_name,evidence_ref,note,int(fuel_ready))).fetchone()
     return existing_vehicle_readiness(db,hold_id)
 
 
@@ -390,9 +401,12 @@ def record_clearance(db, hold_id, *, operator_name, evidence_ref, note,
         raise ValueError('Nur eine beanstandete dokumentierte Rückgabe kann nachträglich geklärt werden.')
     hold = db.execute('SELECT status,mietvorgang_id,payload FROM miet_checkout_holds WHERE id=?',
                       (hold_id,)).fetchone()
+    quote=json.loads(hold['payload'])['quote'] if hold else {}
+    validate_vehicle_policy(quote)
+    trailer=is_trailer_quote(quote)
     if (not hold or hold['status'] != 'confirmed'
             or hold['mietvorgang_id'] != returned['mietvorgang_id']
-            or json.loads(hold['payload'])['quote'].get('test_only') is not False
+            or quote.get('test_only') is not False
             or not db.execute("SELECT id FROM mietvorgaenge WHERE id=? AND status='zurueck'",
                               (returned['mietvorgang_id'],)).fetchone()):
         raise ValueError('Bestätigte echte MOS-Miete muss als zurückgegeben dokumentiert sein.')
@@ -401,16 +415,17 @@ def record_clearance(db, hold_id, *, operator_name, evidence_ref, note,
     note = note.strip() if isinstance(note, str) else ''
     if (not 2 <= len(operator_name) <= 100 or not 3 <= len(evidence_ref) <= 100
             or not 5 <= len(note) <= 1000
-            or not all((fuel_resolved is True, damage_resolved is True,
-                        time_km_resolved is True))):
-        raise ValueError('Tank, Schaden, Zeit und Kilometer vollständig klären und Beleg dokumentieren.')
+            or type(fuel_resolved) is not bool or not (trailer or fuel_resolved)
+            or not all((damage_resolved is True,time_km_resolved is True))):
+        raise ValueError('Schaden und Zeit vollständig klären und Beleg dokumentieren.' if trailer else
+                         'Tank, Schaden, Zeit und Kilometer vollständig klären und Beleg dokumentieren.')
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None or now < datetime.fromisoformat(returned['recorded_at']):
         raise ValueError('Klärungszeit muss nach dem Rückgabeprotokoll liegen.')
     db.execute('''INSERT INTO miet_checkout_return_clearances
         (hold_id,cleared_at,operator_name,evidence_ref,note,
          fuel_resolved,damage_resolved,time_km_resolved)
-        VALUES (?,?,?,?,?,1,1,1) RETURNING hold_id''',
+        VALUES (?,?,?,?,?,?,1,1) RETURNING hold_id''',
         (hold_id,now.astimezone(timezone.utc).isoformat(),operator_name,
-         evidence_ref,note)).fetchone()
+         evidence_ref,note,int(fuel_resolved))).fetchone()
     return existing_clearance(db, hold_id)

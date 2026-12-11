@@ -1,0 +1,15 @@
+{% set title='Vertrag widerrufen' %}{% include 'mos_withdrawal/_head.html' %}
+<h1>Vertrag widerrufen</h1>
+<p>Hier können Sie uns Ihren Widerruf mitteilen. Tragen Sie Ihren Namen, den betreffenden Vertrag und die E-Mail-Adresse für die Eingangsbestätigung ein. Anschließend können Sie Ihre Angaben prüfen und den Widerruf bestätigen.</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form class="card" method="post" action="{{ url_for('mos_withdrawal.form') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="form_token" value="{{ form_token }}">
+<div class="trap" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+<label for="name">Vollständiger Name</label><input id="name" name="name" required maxlength="150" autocomplete="name" value="{{ values.get('name','') }}">
+<label for="contract_reference">Vertrag oder Vertragsteil</label><input id="contract_reference" name="contract_reference" required maxlength="200" value="{{ values.get('contract_reference','') }}" aria-describedby="contract-help">
+<p id="contract-help" class="small">Zum Beispiel Ihre Buchungsnummer. Falls Sie diese nicht zur Hand haben, nennen Sie den Anhänger und den Mietzeitraum.</p>
+<label for="email">E-Mail für die Eingangsbestätigung</label><input id="email" name="email" type="email" required maxlength="254" autocomplete="email" value="{{ values.get('email','') }}">
+<button type="submit">Angaben prüfen</button>
+</form>
+<p>Sie können Ihren Widerruf auch per E-Mail oder Brief an den Vermieter erklären. Die Kontaktdaten stehen in Ihrem Vertrag und im <a href="/impressum">Impressum</a>.</p>
+{% include 'mos_withdrawal/_foot.html' %}

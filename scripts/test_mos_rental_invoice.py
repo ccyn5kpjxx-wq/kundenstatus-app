@@ -84,6 +84,8 @@ class RentalInvoiceTests(unittest.TestCase):
             CREATE TABLE mietvorgaenge(id INTEGER PRIMARY KEY,mietfahrzeug_id INTEGER,status TEXT);
             CREATE TABLE miet_checkout_cancellations(id TEXT PRIMARY KEY);''')
         init_schema(con)
+        from mos_withdrawal import init_schema as withdrawal_schema
+        withdrawal_schema(con)
         init_handover_schema(con);init_return_schema(con)
         image=Image.new('RGBA',(700,180),(255,255,255,0))
         ImageDraw.Draw(image).line([(30,110),(80,40),(130,120),(220,55)],fill=(20,30,40,255),width=5)
@@ -171,6 +173,20 @@ class RentalInvoiceTests(unittest.TestCase):
         self.assertEqual(context['invoice_total_cents'],44000)
         self.assertEqual(context['mileage']['extra_cents'],5000)
         self.service.prepare('hold-one',self.address);self.assertEqual(len(self.provider.posts),1)
+
+    def test_withdrawal_arriving_after_claim_blocks_first_lexware_post(self):
+        from mos_withdrawal import submit
+        self.portal.app=SimpleNamespace(secret_key='synthetic-withdrawal-only')
+        original=self.service._assert_frozen_mileage
+        def declaration_then_check(hold_id):
+            submit(self.portal,{'name':'Synthetischer Mietkunde','email':'synthetic@example.invalid',
+                'contract_reference':hold_id},'synthetic-invoice-withdrawal-key',ip='test')
+            return original(hold_id)
+        with patch.object(self.service,'_assert_frozen_mileage',side_effect=declaration_then_check):
+            row=self.service.prepare('hold-one',self.address)
+        self.assertEqual(self.provider.posts,[])
+        self.assertEqual(row['state'],'unknown')
+        self.assertIsNone(row['remote_id'])
 
     def test_fractional_unit_euros_keep_exact_integer_cent_total(self):
         self.quote['extra_km_cents']=29

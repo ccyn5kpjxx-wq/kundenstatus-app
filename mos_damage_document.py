@@ -59,8 +59,14 @@ def render_handover_damage_pdf(document, signaturebytes=None):
     """Render only supplied frozen data; never fetch, sign, save or send a file."""
     from mos_vehicle_damage import POLICY, normalize_snapshot, snapshot_hash
     from mos_mileage import odometer
+    from mos_booking.fleet import is_trailer_quote, validate_vehicle_policy
     if not isinstance(document, dict) or document.get('policy') != POLICY:
         raise ValueError('Unbekannte Fassung der Vorschäden-Übergabeanlage.')
+    validate_vehicle_policy(document)
+    trailer = is_trailer_quote(document)
+    if trailer:
+        from mos_public_contract import validate_trailer_spec
+        validate_trailer_spec(document.get('trailer_spec'))
     current = normalize_snapshot(document.get('previous_damage_snapshot'))
     booked = normalize_snapshot(document.get('signed_previous_damage_snapshot'))
     current_hash = snapshot_hash(current)
@@ -81,7 +87,12 @@ def render_handover_damage_pdf(document, signaturebytes=None):
     plate = document.get('vehicle_plate') or 'Nicht angegeben'
     if not isinstance(plate, str) or len(plate) > 40 or any(ord(char) < 32 for char in plate):
         raise ValueError('Das Fahrzeugkennzeichen der Übergabeanlage muss geprüft werden.')
-    kilometers = odometer(document.get('handover_odometer_km'), label='Übergabe')
+    if trailer:
+        if document.get('handover_odometer_km') is not None:
+            raise ValueError('Für den Anhänger darf kein Kilometerstand erfunden werden.')
+        kilometers = None
+    else:
+        kilometers = odometer(document.get('handover_odometer_km'), label='Übergabe')
     reviewed = _time(document.get('reviewed_at'))
     needs_signature = document['needs_signature']
     if needs_signature:
@@ -107,9 +118,12 @@ def render_handover_damage_pdf(document, signaturebytes=None):
     story = [p('Übergabeprotokoll / Anlage zum Mietvertrag', title),
         p(f"Mietvorgang M-{document['rental_id']} · Buchung {hold_id}", small),
         p('Mieter: ' + customer), p(f"Fahrzeug: {vehicle} · Kennzeichen: {plate}"),
-        p(f"Fahrzeug-ID: {document['vehicle_id']} · Kilometerstand bei Übergabe: {kilometers} km", small),
+        p(f"Fahrzeug-ID: {document['vehicle_id']}" + ('' if trailer else f' · Kilometerstand bei Übergabe: {kilometers} km'), small),
         p(f'Persönliche Prüfung: {reviewed} · Verantwortliche Person: {operator}'),
         p('Bezug zum gebuchten Mietvertrag (SHA-256): ' + contract_hash, small)]
+    if trailer:
+        story.append(p('Anhänger: zulässiges Gesamtgewicht 3.000 kg; Ladefläche 4,06 × 2,00 m; '
+                       'Tandem mit 2 Achsen und Rampen. Fahrberechtigung und geeignetes Zugfahrzeug werden persönlich geprüft.'))
     if document.get('signed_contract_at'):
         story.append(p('Ursprüngliche Vertragsunterschrift: ' + _time(document['signed_contract_at']), small))
     story += damage_flowables(current, heading_style=heading, body_style=body, small_style=small)

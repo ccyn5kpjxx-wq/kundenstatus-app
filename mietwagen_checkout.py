@@ -12,6 +12,7 @@ import time
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 import mos_operator_notice
+from mos_booking.fleet import is_trailer_quote, validate_vehicle_policy
 from werkstatt_kontakt import BUSINESS_ADDRESS as WORKSHOP_ADDRESS
 
 STANDARD_DEPOSIT_MAX_DAYS = 5
@@ -125,12 +126,16 @@ def _checkout_disclosure(quote, *, test_mode):
             raise ValueError('Miettermin ohne Zeitzone ist nicht verbindlich.')
         return slot.astimezone(ZoneInfo('Europe/Berlin')).strftime('%d.%m.%Y %H:%M')
 
+    mileage = ('Anhänger ohne Kilometerbegrenzung und ohne Kilometerabrechnung. '
+               if is_trailer_quote(quote) else
+               f"{quote['included_km']} km inklusive; Mehrkilometer {quote['extra_km_cents']/100:.2f} EUR/km. ")
     description = (
         f"Abholung {local_slot(quote['start_slot'])}; Rückgabe {local_slot(quote['end_slot'])}; "
-        f"{quote['included_km']} km inklusive; Mehrkilometer "
-        f"{quote['extra_km_cents']/100:.2f} EUR/km. "
+        + mileage +
         f'Aktuelle Abholadresse für die persönliche Übergabe: Gärtner, {WORKSHOP_ADDRESS}.'
     )
+    if is_trailer_quote(quote):
+        description += ' Gesetzliches Widerrufsrecht gemäß Vertragsbelehrung; die vertragliche Stornoregel schränkt es nicht ein.'
     deposit = ('500 EUR rückzahlbare Kaution im Zahlbetrag; Erstattung nach ordnungsgemäßer Rückgabe. '
                if is_long_rental_paid_deposit(quote) else
                '500 EUR Kaution vor Abholung online auf Kreditkarte reservieren '
@@ -259,6 +264,8 @@ class SharedCheckout:
     def reserve(self, request_key, vehicle_id, start, end, customer, quote):
         if not self._new_bookings_enabled():
             raise ValueError('Gemeinsamer Test-Checkout ist deaktiviert.')
+        # Reject malformed asset policies before any hold or provider operation.
+        validate_vehicle_policy(quote)
         if quote.get('customer_contact_policy'):
             from mos_customer_contact import CONTACT_POLICY, validate_customer_contact
             if quote['customer_contact_policy'] != CONTACT_POLICY:

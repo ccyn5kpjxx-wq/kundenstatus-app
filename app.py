@@ -95,6 +95,7 @@ import mos_handover
 import mos_order_receipt
 import mos_public_booking
 import mos_termination
+import mos_withdrawal
 from cockpit_rules import document_visible as base_document_visible, price_state, price_record, decimal_input, has_invoice, exact_contact, workshop_completion_photo
 from werkstatt_assistent_uploads import ensure_upload_schema, is_assistant_private
 from werkstatt_kundenflotten import (register_kundenflotten, ensure_kundenflotten_schema, render_kundenapp_demo,
@@ -3256,7 +3257,7 @@ def restrict_public_site_service():
             "shop_frontend.order_success", "shop_frontend.order_cancel"}:
         return None
     if (request.endpoint not in allowed_endpoints
-            and not (request.endpoint or '').startswith(('mos_public.', 'mos_termination.'))):
+            and not (request.endpoint or '').startswith(('mos_public.', 'mos_termination.', 'mos_withdrawal.'))):
         abort(404)
     return None
 
@@ -3270,7 +3271,9 @@ def refresh_authenticated_session():
 
 @app.before_request
 def protect_csrf():
-    if (request.endpoint or '').startswith('mos_termination.') and request.content_length and request.content_length > mos_termination.MAX_BODY:
+    intake_limit = (mos_withdrawal.MAX_BODY if (request.endpoint or '').startswith('mos_withdrawal.')
+                    else mos_termination.MAX_BODY)
+    if (request.endpoint or '').startswith(('mos_termination.', 'mos_withdrawal.')) and request.content_length and request.content_length > intake_limit:
         abort(413)
     if request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
         return None
@@ -8545,6 +8548,8 @@ BACKUP_TABLES = (
 # Solange das so ist, darf ein altes Paket keinen vorhandenen MOS-Bestand
 # (auch keinen bereits abgeschlossenen Zahlungs-/Vertragsbeleg) ersetzen.
 MOS_IMPORT_PROTECTED_TABLES = (
+    "miet_checkout_withdrawals",
+    "miet_checkout_withdrawal_limits",
     "mietfahrzeug_schaeden",
     "miet_checkout_handover_damages",
     "miet_checkout_admin_contacts",
@@ -11434,6 +11439,7 @@ def init_db():
     )
     from mos_return import init_vehicle_schema
     init_vehicle_schema(db)
+    mos_withdrawal.init_schema(db)
     mietkalender_sperren.init_schema(db)
     db.execute(
         """
@@ -41526,6 +41532,7 @@ MIETFAHRZEUG_KLASSEN = [
     "Kombi",
     "SUV / Geländewagen",
     "Transporter",
+    "Anhänger",
     "Sonstige",
 ]
 
@@ -61596,6 +61603,11 @@ from mos_damage_admin import register_vehicle_damages
 register_vehicle_damages(__import__(__name__))
 app.config['MOS_TERMINATION_ENABLED'] = env_flag('MOS_TERMINATION_ENABLED', False)
 mos_termination.register(__import__(__name__), enabled=app.config['MOS_TERMINATION_ENABLED'])
+# Declaration intake remains available when new bookings are paused. An unrelated
+# deployment without any MOS origin does not expose a rental endpoint.
+mos_withdrawal.register(__import__(__name__),
+    enabled=bool(app.config.get('MOS_PUBLIC_BOOKING', {}).get('origin') or app.config.get('MOS_TERMINATION_ORIGIN')),
+    test_mode=not RUNNING_ON_RENDER)
 init_db()
 from werkstatt_cockpit_api import register_cockpit_api
 import sys

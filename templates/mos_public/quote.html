@@ -10,6 +10,7 @@
 {% set deferred = q.deposit_timing|default('') == 'before_pickup' %}
 {% set reserved_deposit = q.deposit_authorized_cents|default(0) %}
 {% set paid_deposit = q.deposit_charged_cents|default(0) %}
+{% set trailer = q.vehicle_kind|default('') == 'trailer' and q.mileage_policy|default('') == 'not_applicable' and q.slug|default('') == 'eduard-4020' %}
 {% macro euro(cents) %}{{ '%.2f'|format(cents/100)|replace('.', ',') }} €{% endmacro %}
 
 <div class="checkout-title">
@@ -29,7 +30,8 @@
         {% endif %}
         <div>
           <h2>{{ q.vehicle_name }}</h2>
-          <p>{{ q.days }} {{ 'Miettag' if q.days == 1 else 'Miettage' }} · {{ q.included_km }} km inklusive</p>
+          <p>{{ q.days }} {{ 'Miettag' if q.days == 1 else 'Miettage' }}{% if not trailer %} · {{ q.included_km }} km inklusive{% endif %}</p>
+          {% if trailer %}<p>Zulässiges Gesamtgewicht: 3.000 kg · Ladefläche: 4,06 × 2,00 m · Tandem mit 2 Achsen und Rampen.</p>{% endif %}
         </div>
       </div>
       <dl class="trip-dates">
@@ -58,7 +60,7 @@
           <div><dt>Enthaltene Kaution</dt><dd>{{ euro(paid_deposit) }}</dd></div>
         {% endif %}
       </dl>
-      <p class="quote-mileage">Tatsächliche Mehrkilometer werden bei Rückgabe mit {{ euro(q.extra_km_cents) }}/km abgerechnet.</p>
+      {% if not trailer %}<p class="quote-mileage">Tatsächliche Mehrkilometer werden bei Rückgabe mit {{ euro(q.extra_km_cents) }}/km abgerechnet.</p>{% endif %}
     </div>
   </div>
 
@@ -100,12 +102,13 @@
     {% endif %}
     {% if q.cancellation_policy|default('') == 'free_48h_then_10pct_rent' %}
       <div class="quote-cancellation">
-        <h3>Stornierung</h3>
+      <h3>{% if q.vehicle_kind|default('') == 'trailer' %}Vertragliche Stornierung{% else %}Stornierung{% endif %}</h3>
+      {% if q.vehicle_kind|default('') == 'trailer' %}<p>Dein gesetzliches Widerrufsrecht bleibt unberührt. Bei wirksamem Widerruf fällt die folgende Stornopauschale nicht an.</p>{% endif %}
         <p>Bis einschließlich 48 Stunden vor Abholung kostenlos. Danach beträgt der pauschalierte Ausfallersatz 10 % des Mietpreises, bei dieser Buchung höchstens <strong>{{ euro((q.rental_cents + 5) // 10) }}</strong>. Liegt die Abholung schon innerhalb von 48 Stunden, gibt es ab Buchung keine kostenlose Stornofrist mehr.</p>
         <p>Die Kaution gehört nicht zur Berechnung. Ersparte Aufwendungen und eine Wiedervermietung werden angerechnet. Du kannst nachweisen, dass kein oder ein wesentlich geringerer Schaden entstanden ist.</p>
       </div>
     {% endif %}
-    <p><strong>1.000 € vertragliche Selbstbeteiligung.</strong> {% if live %}Anwendungsfälle und Ausnahmen ergeben sich aus den nachfolgenden Mietbedingungen.{% else %}Versicherungsschutz und Anwendungsfälle sind nicht bestätigt. Keine Deckungszusage.{% endif %}</p>
+    <p><strong>{{ euro(q.deductible_cents) }} vertragliche Selbstbeteiligung.</strong> {% if live %}Anwendungsfälle und Ausnahmen ergeben sich aus den nachfolgenden Mietbedingungen.{% else %}Versicherungsschutz und Anwendungsfälle sind nicht bestätigt. Keine Deckungszusage.{% endif %}</p>
 
     <details class="checkout-details" id="booking-partner">
       <summary>Konkretes Fahrzeug und Vertragspartner</summary>
@@ -145,9 +148,13 @@
     </div>
   </div>
   <p class="small muted" id="customer-contact-help">Gib eine Telefonnummer an, unter der wir dich zur Buchung und Übergabe erreichen können. Telefonnummer und Geburtsdatum stehen in deinem unterschriebenen Mietvertrag.</p>
-  <p class="small" id="customer-age-help"><strong>Mindestalter bei Mietbeginn: 21 Jahre.</strong> Ausweis und Führerschein prüfen wir persönlich bei der Abholung. Bitte lade hier keine Ausweis- oder Führerscheinkopie hoch.</p>
-  {% if prefill and prefill.planned_km is not none %}<p class="small">Deine geplante Fahrstrecke: {{ prefill.planned_km }} km. Sie ändert den oben ausgewiesenen Mietpreis nicht. Tatsächliche Mehrkilometer werden bei Rückgabe gesondert abgerechnet.</p>{% endif %}
+  <p class="small" id="customer-age-help"><strong>Mindestalter bei Mietbeginn: 21 Jahre.</strong> {% if trailer %}Bei der Abholung prüfen wir Ausweis, erforderliche Fahrberechtigung und Eignung des Zugfahrzeugs persönlich. Bitte lade hier keine Ausweis- oder Berechtigungsnachweise hoch.{% else %}Ausweis und Führerschein prüfen wir persönlich bei der Abholung. Bitte lade hier keine Ausweis- oder Führerscheinkopie hoch.{% endif %}</p>
+  {% if not trailer and prefill and prefill.planned_km is not none %}<p class="small">Deine geplante Fahrstrecke: {{ prefill.planned_km }} km. Sie ändert den oben ausgewiesenen Mietpreis nicht. Tatsächliche Mehrkilometer werden bei Rückgabe gesondert abgerechnet.</p>{% endif %}
   <label class="quote-consent"><input type="checkbox" name="accept" value="yes" required><span>{% if live %}Ich habe die Preisübersicht gelesen und stimme den Mietbedingungen dieser Version zu.{% else %}Ich habe Preisübersicht und gekennzeichnete Entwurfsbedingungen für diesen Test gelesen.{% endif %}</span></label>
+  {% if trailer %}
+  <p class="small">Als Verbraucher hast du bei dieser Online-Anhängermiete ein gesetzliches Widerrufsrecht von vierzehn Tagen ab Vertragsschluss. Die vollständige Belehrung und das Musterformular stehen in den Mietbedingungen oben. <a href="/mieten/widerrufen">Vertrag widerrufen</a>.</p>
+  <label class="quote-consent"><input type="checkbox" name="trailer_early_performance" value="yes"{% if q.trailer_early_performance_required %} required{% endif %}><span>Ich verlange und stimme zu, dass die Vermietung zum vereinbarten Abholtermin auch vor Ablauf der Widerrufsfrist beginnt, falls dieser Termin in die Widerrufsfrist fällt. Mir ist bekannt, dass mein Widerrufsrecht erst bei vollständiger Vertragserfüllung durch den Vermieter erlischt. Widerrufe ich vorher, schulde ich bei Vorliegen der gesetzlichen Voraussetzungen einen angemessenen anteiligen Wertersatz für die bis zum Widerruf erbrachte Leistung.</span></label>
+  {% endif %}
 
   <div class="quote-signature">
     <label for="signature-pad">Unterschrift mit Finger oder Maus zeichnen</label>
