@@ -70,8 +70,8 @@ h3 { font-size:clamp(21px,1.7vw,27px) }
 .hero-stage { color:#fff; background:#140e0b; position:relative; isolation:isolate }
 .hero-media,.hero-stage::after { position:absolute; inset:0; z-index:-1; overflow:hidden }
 .hero-media img { width:100%; height:100%; object-fit:cover; object-position:50% 49% }
-.hero-media:not([data-slide="0"]) { left:26% }
-.hero-media:not([data-slide="0"]) img { mask-image:linear-gradient(90deg,transparent 0%,black 40%); object-position:50% 53% }
+.hero-media:not([data-slide="2"]) { left:26% }
+.hero-media:not([data-slide="2"]) img { mask-image:linear-gradient(90deg,transparent 0%,black 40%); object-position:50% 53% }
 .hero-stage::after { content:""; background:linear-gradient(90deg,#0d0a08ed 0%,#120c08ca 25%,#170d0875 46%,transparent 68%),linear-gradient(0deg,#10070482,transparent 27%) }
 .hero-inner { position:relative; display:flex; align-items:center; min-height:clamp(500px,39vw,680px); padding-block:72px 80px }
 .workshop-intro .kicker { margin-bottom:23px; font-size:13px; color:#fff8f1 }
@@ -279,8 +279,8 @@ a:hover .wi-arrow { transform:translateX(4px); color:var(--red) }
 }
 
 @media (min-width:761px) and (max-width:1060px) {
-  .hero-media[data-slide="2"] { left:20% }
-  .hero-media[data-slide="2"] img { object-position:88% 46% }
+  .hero-media[data-slide="0"] { left:20% }
+  .hero-media[data-slide="0"] img { object-position:88% 46% }
 }
 @media (max-width:760px) {
   :root { scroll-padding-top:72px }
@@ -295,10 +295,10 @@ a:hover .wi-arrow { transform:translateX(4px); color:var(--red) }
   .menu-toggle { min-height:42px; padding:9px 13px }
   .has-menu .nav-links { left:-5.56%; right:-5.56%; padding-inline:5.56% }
   .hero-stage { background:#160e0b; --photo:clamp(235px,64vw,375px) }
-  .hero-media,.hero-media:not([data-slide="0"]) { left:0; height:var(--photo) }
+  .hero-media,.hero-media:not([data-slide="2"]) { left:0; height:var(--photo) }
   .hero-media img { object-position:90% 50% }
-  .hero-media:not([data-slide="0"]) img { mask-image:none; object-position:50% 50% }
-  .hero-media[data-slide="2"] img { object-position:88% 42% }
+  .hero-media:not([data-slide="2"]) img { mask-image:none; object-position:50% 50% }
+  .hero-media[data-slide="0"] img { object-position:88% 42% }
   .hero-stage::after { height:calc(var(--photo) + 1px); background:linear-gradient(0deg,#160e0b 0%, #160e0bcc 12%,transparent 42%) }
   .hero-inner { display:block; min-height:0; padding-block:calc(var(--photo) - 48px) 32px }
   .workshop-intro .kicker { font-size:11px; margin-bottom:13px }

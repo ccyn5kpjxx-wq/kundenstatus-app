@@ -91,8 +91,11 @@ class HomepageImagePerformanceTest(unittest.TestCase):
         priority_images = [image for image in markup.images if image.get("fetchpriority") == "high"]
         self.assertEqual(len(priority_images), 1)
         hero = priority_images[0]
-        self.assertEqual(hero["src"], "/static/homepage/lack-coupe-rot.webp")
-        self.assertIn("1000w", hero["srcset"])
+        self.assertEqual(hero["src"], "/static/homepage/pflege-rsq8-836.webp")
+        self.assertIn("Audi RS Q8", hero["alt"])
+        self.assertIn("836w", hero["srcset"])
+        self.assertIn("/static/homepage/pflege-rsq8.webp 1672w", hero["srcset"])
+        self.assertIn("74vw", hero["sizes"])
         for candidate in hero["srcset"].split(", "):
             filename, width = candidate.rsplit(" ", 1)
             with Image.open(static_path(filename)) as variant:
@@ -110,12 +113,12 @@ class HomepageImagePerformanceTest(unittest.TestCase):
         hero = html.split('aria-labelledby="hero-title"', 1)[1].split('</section>', 1)[0]
         images = Markup(hero).images[1:]
         self.assertEqual([image["src"] for image in images], [
-            "/static/homepage/lackierkabine-rot.webp", "/static/homepage/pflege-rsq8.webp",
+            "/static/homepage/lackierkabine-rot.webp", "/static/homepage/lack-coupe-rot.webp",
         ])
-        for image in images:
+        for image, expected_size in zip(images, ("74vw", "100vw")):
             self.assertEqual(image["loading"], "lazy")
             self.assertTrue(image["alt"])
-            self.assertIn("74vw", image["sizes"])
+            self.assertIn(expected_size, image["sizes"])
             for candidate in image["srcset"].split(", "):
                 filename, width = candidate.rsplit(" ", 1)
                 with Image.open(static_path(filename)) as variant:

@@ -1,8 +1,10 @@
 <!doctype html>
 {% from "_homepage_images.html" import image_attrs, image_url %}
 {% from "_werkstatt_icons.html" import icon %}
-{% set coupe = image_url('homepage/lack-coupe-rot.webp') %}
-{% set coupe_set = image_url('homepage/lack-coupe-rot-1000.webp') ~ ' 1000w, ' ~ coupe ~ ' 1942w' %}
+{% set titelbild = 'homepage/pflege-rsq8.webp' %}
+{% set titelbild_url = image_url('homepage/pflege-rsq8-836.webp') %}
+{% set titelbild_set = titelbild_url ~ ' 836w, ' ~ image_url(titelbild) ~ ' 1672w' %}
+{% set titelbild_sizes = '(max-width:760px) 100vw, (max-width:1060px) 80vw, 74vw' %}
 {% macro werkstatt_bild(datei, alt, sizes='(max-width:760px) 100vw, 74vw', klasse='') -%}
   {% set motiv = 'homepage/' ~ datei %}
   <img{% if klasse %} class="{{ klasse }}"{% endif %} src="{{ image_url(motiv ~ '.webp') }}"
@@ -21,14 +23,14 @@
   <meta property="og:locale" content="de_DE">
   <meta property="og:title" content="{{ werkstatt_oeffentlich.name }} | Meisterbetrieb in Mosbach">
   <meta property="og:description" content="Schaden digital melden, Mietwagen anfragen und Reparaturstatus sicher verfolgen.">
-  <link rel="preload" as="image" href="{{ coupe }}" imagesrcset="{{ coupe_set }}" imagesizes="100vw" type="image/webp">
-  <meta property="og:image" content="{{ url_for('static', filename='homepage/lack-coupe-rot.webp', _external=True) }}">
+  <link rel="preload" as="image" href="{{ titelbild_url }}" imagesrcset="{{ titelbild_set }}" imagesizes="{{ titelbild_sizes }}" type="image/webp">
+  <meta property="og:image" content="{{ url_for('static', filename=titelbild, _external=True) }}">
   <meta name="theme-color" content="#191614">
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"AutoBodyShop","name":{{ werkstatt_oeffentlich.name|tojson }},"url":"https://auto-lackierzentrum.de/","telephone":{{ werkstatt_oeffentlich.telefon_e164|tojson }},"email":"info@auto-lackierzentrum.de","address":{"@type":"PostalAddress","streetAddress":{{ werkstatt_oeffentlich.strasse|tojson }},"postalCode":{{ werkstatt_oeffentlich.plz|tojson }},"addressLocality":{{ werkstatt_oeffentlich.ort|tojson }},"addressCountry":"DE"},"areaServed":"Mosbach und Umgebung"}
   </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='homepage/fahrzeugabholung.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='homepage/startseite.css') }}">
+  <link rel="stylesheet" href="{{ static_asset_url('homepage/startseite.css') }}">
   <script defer src="{{ url_for('static', filename='homepage/startseite.js') }}"></script>
 </head>
 <body class="compact-home home-overview" data-jahreszeit="{{ jahreszeit.key }}">
@@ -59,7 +61,7 @@
     <section class="workshop-hero" aria-labelledby="hero-title">
       <div class="hero-stage">
         <div class="hero-media" data-slide="0">
-          <img src="{{ coupe }}" srcset="{{ coupe_set }}" sizes="100vw" alt="Tiefrotes Coupé im warmen Licht der Werkstatt" width="1942" height="809" fetchpriority="high" decoding="async">
+          <img src="{{ titelbild_url }}" srcset="{{ titelbild_set }}" sizes="{{ titelbild_sizes }}" alt="Ein eingeschäumter Audi RS Q8 bei der Fahrzeugaufbereitung." width="836" height="471" fetchpriority="high" decoding="async">
         </div>
         <div class="wrap hero-inner">
           <div class="workshop-intro">
@@ -75,7 +77,8 @@
             <div class="sample-controls" hidden>
               <template>
                 {{ werkstatt_bild('lackierkabine-rot', 'Ein Lackierer mit Schutzvisier lackiert einen Kotflügel in tiefem Metallic-Rot.') }}
-                {{ werkstatt_bild('pflege-rsq8', 'Ein eingeschäumter Audi RS Q8 bei der Fahrzeugaufbereitung.') }}
+                {% set coupe = image_url('homepage/lack-coupe-rot.webp') %}
+                <img src="{{ coupe }}" srcset="{{ image_url('homepage/lack-coupe-rot-1000.webp') }} 1000w, {{ coupe }} 1942w" sizes="100vw" alt="Tiefrotes Coupé im warmen Licht der Werkstatt" width="1942" height="809" loading="lazy" decoding="async">
               </template>
               <span class="sample-counter" aria-live="polite" aria-atomic="true"><span>01</span><i aria-hidden="true"></i><span class="sr-only"> von </span>03</span>
               <button type="button" aria-label="Vorheriges Werkstattbild">{{ icon('back') }}</button>
