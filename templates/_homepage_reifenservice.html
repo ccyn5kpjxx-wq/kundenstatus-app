@@ -1,0 +1,74 @@
+<section class="service-detail-hero" aria-labelledby="reifen-titel">
+  <img class="service-detail-photo" {{ image_attrs('homepage/' ~ leistung.bild, sizes='(max-width: 720px) 100vw, 61vw', dimensions=true) }} alt="Ein Werkstattmitarbeiter zieht an der Montagemaschine einen Reifen auf die Felge." fetchpriority="high" decoding="async">
+  <div class="wrap service-detail-inner">
+    <nav class="detail-breadcrumb" aria-label="Brotkrümelnavigation">
+      <a href="{{ url_for('oeffentliche_homepage') }}#leistungen">Leistungen</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">{{ leistung.titel }}</span>
+    </nav>
+    <h1 id="reifen-titel">Reifenservice<br>in Mosbach<span>.</span></h1>
+    <p class="intro">Wir wechseln Ihre Räder, ziehen neue Reifen auf und lagern den zweiten Satz für Sie ein.</p>
+    <div class="actions">
+      <a class="button red service-enquiry" href="{{ anfrage_ziel }}">{{ icon('calendar') }} Termin mit eigenen Rädern buchen</a>
+      {% if config.SHOP_FRONTEND_ENABLED and config.SHOP_CHECKOUT_ENABLED %}
+        <a class="button light" href="{{ homepage_shop_links.reifen }}?montage=1">{{ icon('wheel') }} Reifen mit Montage bestellen</a>
+      {% else %}
+        <a class="button light" href="{{ homepage_shop_links.reifen }}">{{ icon('wheel') }} Neue Reifen im Shop auswählen</a>
+      {% endif %}
+    </div>
+    <p class="duration">{{ icon('clock') }} Voraussichtliche Arbeits- und Wartezeit: ca. 30–45 Minuten.</p>
+  </div>
+</section>
+
+<section class="service-rates wrap" aria-labelledby="preise-titel">
+  <div class="rates-head">
+    <div>
+      <h2 id="preise-titel">Preise für vier Räder</h2>
+      <p>Für Standard-Pkw mit Stahl- oder Alufelgen, inklusive 19 % MwSt.</p>
+    </div>
+    <button class="all-rates" type="button" data-tire-price-open aria-haspopup="dialog" aria-controls="reifenpreise">Alle Preise und Pakete {{ icon('arrow') }}</button>
+  </div>
+  <div class="rates-grid">
+    <article>
+      <h3>Radwechsel</h3>
+      <strong><small>ab</small> 35 €</strong>
+      <p>Vier Kompletträder bis 17 Zoll wechseln, inklusive Sichtkontrolle und Luftdruckprüfung. Ohne Wuchten.</p>
+    </article>
+    <article>
+      <h3>Reifenmontage</h3>
+      <strong><small>ab</small> 90 €</strong>
+      <p>Vier Reifen von 13 bis 16 Zoll ummontieren, inklusive Radausbau, Einbau und Wuchten. Reifen und Entsorgung separat.</p>
+    </article>
+    <article>
+      <h3>Einlagerung</h3>
+      <strong>45 €</strong>
+      <p>Vier Kompletträder bis 20 Zoll für bis zu sechs Monate, inklusive Kennzeichnung und Sichtkontrolle. Wechsel und Wäsche separat.</p>
+    </article>
+  </div>
+</section>
+{% include "_homepage_reifenpreise.html" %}
+
+<section class="service-detail-work" aria-labelledby="work-title">
+  <div class="wrap work-inner">
+    <img {{ image_attrs('homepage/leistungsfotos/reifenlager.jpg', sizes='(max-width: 720px) 100vw, 42vw', dimensions=true) }} alt="Reihen mit eingelagerten Rädern im Reifenlager" loading="lazy" decoding="async">
+    <div>
+      <span class="eyebrow">In unserer Werkstatt</span>
+      <h2 id="work-title">Rund um Ihre Räder</h2>
+      {% for titel, text in leistung.arbeiten %}
+        <details><summary>{{ titel }}</summary><p>{{ text }}</p></details>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="wrap contact-inner" aria-labelledby="kontakt-titel">
+  <div>
+    <h2 id="kontakt-titel">Wir sind für Sie da.</h2>
+    <p>{{ leistung.hinweis }}</p>
+    <p class="opening-hours"><strong>Öffnungszeiten</strong><br>{{ homepage_oeffnungszeiten }}</p>
+  </div>
+  <div class="actions">
+    <a class="button red service-enquiry" href="{{ anfrage_ziel }}">{{ icon('calendar') }} {{ leistung.aktion }}</a>
+    <a class="button outline" href="{{ portal_links.anfrage }}?anliegen=reifenangebot#kurzanfrage">Reifenangebot anfragen {{ icon('arrow') }}</a>
+  </div>
+</section>

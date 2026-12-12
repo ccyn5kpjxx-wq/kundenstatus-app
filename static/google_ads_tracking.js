@@ -144,7 +144,10 @@
       const button = document.createElement('button'); button.type = 'button'; button.dataset.consent = value;
       button.textContent = text; button.addEventListener('click', () => saveConsent(value)); actions.append(button);
     }
-    banner.append(title, copy, actions); document.body.append(banner); banner.hidden = consent !== null;
+    banner.append(title, copy, actions);
+    const position = document.querySelector('[data-consent-position]') || document.body;
+    position.append(banner);
+    banner.hidden = consent !== null;
     const settings = document.createElement('button'); settings.id = 'gaertner-ads-settings';
     settings.type = 'button'; settings.textContent = 'Datenschutz-Einstellungen';
     settings.addEventListener('click', () => { returnFocus = settings; banner.hidden = false; banner.querySelector('button').focus(); });

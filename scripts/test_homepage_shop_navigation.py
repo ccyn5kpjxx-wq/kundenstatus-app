@@ -57,7 +57,7 @@ class HomepageShopNavigationChecks(unittest.TestCase):
             self.assertEqual(template, 'homepage_shop.html')
             return jsonify(values)
 
-        self.namespace = {'app': self.app, 'url_for': url_for, 'redirect': redirect,
+        self.namespace = {'app': self.app, 'url_for': url_for, 'redirect': redirect, 'PUBLIC_SITE_ONLY': False,
                           'has_request_context': has_request_context, 'request': request,
                           'render_template': legacy_render, 'homepage_portal_links': lambda: {'anfrage': '/anfrage'},
                           'public_site_is_indexable_request': lambda: False, 'PUBLIC_BASE_URL': 'https://example.invalid'}
@@ -128,6 +128,15 @@ class HomepageShopNavigationChecks(unittest.TestCase):
     def test_other_service_does_not_gain_tyre_purchase_action(self):
         response = self.client.get('/leistungen/autoglas')
         self.assertNotIn('Neue Reifen im Shop auswählen', response.text)
+
+    def test_booking_link_follows_the_persistent_portal(self):
+        for public_only, base in ((False, '/anfrage'), (True, 'https://portal.example.test/anfrage'), (True, '/anfrage')):
+            self.namespace.update(PUBLIC_SITE_ONLY=public_only, homepage_portal_links=lambda: {'anfrage': base})
+            for url in ('/shop/', '/shop/reifen/'):
+                links = Links(self.client.get(url).text).links
+                targets = [a['href'] for a in links if '#terminbuchung' in a['href']]
+                expected = [] if public_only and base == '/anfrage' else [base + '?anliegen=reifenservice#terminbuchung']
+                self.assertEqual(targets, expected)
 
     def test_literal_disabled_flag_uses_real_legacy_routes_and_correct_canonical(self):
         for value in (False, None, 'true', 1):

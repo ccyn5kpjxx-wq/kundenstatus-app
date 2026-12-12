@@ -1,110 +1,247 @@
-.reifentermin .hero .wrap,
-.reifentermin .layout {
-  width: min(720px, calc(100% - 32px));
+@font-face {
+  font-family: Manrope;
+  src: url("../mos-portal/manrope-latin.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
 }
-.reifentermin .hero {
-  padding: clamp(20px, 4vw, 40px) 0 0;
-  scroll-margin-top: 16px;
-}
-.reifentermin h1 {
-  margin: 0 0 20px;
-  font-size: clamp(32px, 5vw, 48px);
-  line-height: 1.05;
-}
-.booking-paths {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.booking-path {
-  display: grid;
-  align-content: center;
-  gap: 5px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+
+.reifentermin {
+  --ink: #15191e;
+  --muted: #515b65;
+  --red: #d62222;
+  --red-dark: #b51a1a;
+  --line: #dce1e6;
+  --paper: #f6f7f8;
+  font-family: Manrope, system-ui, sans-serif;
   background: var(--paper);
+  color: var(--ink);
+}
+.reifentermin .wrap { width: min(1120px, calc(100% - 48px)); }
+.reifentermin .top { background: white; border-bottom: 1px solid var(--line); }
+.reifentermin .nav { min-height: 74px; gap: 12px; }
+.reifentermin .brand img { width: 140px; padding: 0; }
+.reifentermin .brand span { display: none; }
+.reifentermin .back { padding: 0; border: 0; border-radius: 0; color: var(--ink); font-size: 14px; }
+.reifentermin .back:hover, .booking-path:not([aria-current]):hover { color: var(--red-dark); }
+.reifentermin .hero { padding: clamp(24px, 3.2vw, 42px) 0 0; }
+.reifentermin h1 { margin: 0 0 14px; font-size: clamp(32px, 4vw, 46px); line-height: 1.1; }
+.booking-paths { display: flex; gap: 28px; }
+.booking-path {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 8px 0 11px;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--muted);
   text-decoration: none;
+  border-bottom: 3px solid transparent;
 }
-.booking-path strong { line-height: 1.25; }
-.booking-path span { color: var(--muted); font-size: 13px; line-height: 1.4; }
-.booking-path[aria-current] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.booking-path:not([aria-current]) strong { color: var(--red-dark); text-decoration: underline; text-underline-offset: 3px; }
-.booking-path:hover { border-color: var(--ink); }
-.reifentermin .layout { display: block; padding: 12px 0 36px; scroll-margin-top: 12px; }
-.reifentermin .tire-booking-form {
-  display: grid;
-  gap: 0;
-  min-width: 0;
-  padding: clamp(16px, 4vw, 30px);
-  border-radius: 16px;
-  box-shadow: 0 6px 24px rgba(49, 42, 33, .07);
-}
-.tire-booking-form .booking-section {
+.booking-path[aria-current] { border-color: var(--red); color: var(--ink); }
+.booking-path span { font-size: 17px; }
+.reifentermin .layout { display: block; padding: 0 0 4px; scroll-margin-top: 280px; }
+/* Hier bleiben die Einstellungen am Seitenende erreichbar, ohne die Datumswahl zu überdecken. */
+.reifentermin #gaertner-ads-settings {
   display: block;
+  position: static;
+  margin: 0 auto 18px;
+  min-height: 44px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reifentermin:has(#gaertner-ads-consent:not([hidden])) .layout { padding-bottom: 238px; }
+.booking-help { margin: 20px 0 0; color: var(--muted); font-size: 14px; text-align: center; }
+.booking-help a { display: inline-block; padding: 10px 4px; color: var(--ink); font-weight: 750; text-underline-offset: 3px; }
+.reifentermin .tire-booking-form {
+  --gap: clamp(24px, 3vw, 38px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 0 var(--gap);
   min-width: 0;
-  margin: 0 0 18px;
+  padding: var(--gap);
+  border-radius: 0 8px 8px;
+  box-shadow: none;
+  background: white;
 }
+.tire-booking-form > :is(.hint, .errors) { grid-column: 1 / -1; margin-bottom: 20px; font-size: 14px; }
+.tire-booking-form .booking-section { display: block; grid-column: auto; min-width: 0; margin: 0; }
 .booking-section legend {
-  margin: 0 0 9px;
+  margin: 0 0 16px;
   padding: 0;
-  font-size: 19px;
-  letter-spacing: -.025em;
+  font-size: clamp(20px, 2vw, 23px);
+  font-weight: 800;
+  letter-spacing: -.03em;
 }
-.tire-booking-form .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.tire-booking-form .field, .tire-booking-form .field input, .tire-booking-form select { min-width: 0; }
-.tire-booking-form .choice { align-items: center; background: white; }
-.tire-booking-form .booking-service { min-height: 44px; }
-.tire-booking-form .choice:has(:checked) { border-color: var(--red-dark); background: #fff4ef; }
-.tire-booking-form .choice input { flex: none; accent-color: var(--red-dark); }
-.booking-service-copy strong, .booking-service-copy small { display: block; }
-.booking-service-copy small { color: var(--muted); font-weight: normal; }
+.booking-step { margin-right: 12px; color: var(--red); font-size: .73em; vertical-align: 2px; }
+.tire-booking-form .field { min-width: 0; gap: 6px; grid-template-columns: minmax(0, 1fr); }
+.tire-booking-form :is(input, select, textarea) {
+  min-width: 0;
+  padding: 10px 12px;
+  border-color: #afb7c1;
+  border-radius: 7px;
+  font-size: 16px;
+}
+.tire-booking-form .field :focus-visible, .tire-booking-form .upload-box:focus-within {
+  outline: 2px solid var(--red);
+  outline-offset: 1px;
+}
+.tire-booking-form label { font-weight: 700; font-size: 14px; }
+.tire-booking-form .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.tire-booking-form .choice { align-items: center; border-radius: 8px; background: white; }
+.tire-booking-form .choice:hover { border-color: #89929d; }
+.tire-booking-form .choice:has(:checked) {
+  border-color: var(--red);
+  box-shadow: inset 0 0 0 1px var(--red);
+  background: #fffafa;
+}
+.tire-booking-form .choice input { margin: 0; padding: 0; accent-color: var(--red); flex: none; }
+.tire-booking-form .choice:has(input:focus-visible) { outline: 2px solid var(--red); outline-offset: 2px; }
+.booking-primary-services { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.tire-booking-form .booking-service {
+  display: grid;
+  grid-template-columns: 18px clamp(68px, 6.5vw, 84px) minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 14px;
+}
+.booking-service img { width: 100%; aspect-ratio: 1; height: auto; object-fit: cover; border-radius: 5px; }
+.booking-service-copy :is(strong, small) { display: block; }
+.booking-service-copy strong { margin-bottom: 2px; font-size: 16px; font-weight: 800; }
+.booking-service-copy small { color: var(--muted); font-weight: 500; font-size: 13px; }
+.booking-service .booking-service-copy small:first-of-type { font-weight: 700; color: var(--ink); }
+.booking-service .booking-from { font-size: 17px; font-weight: 800; white-space: nowrap; }
+.booking-service-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 3px 0 7px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.booking-price-link.tire-price-open {
+  flex: none;
+  margin: 0;
+  padding: 8px 0;
+  color: var(--red-dark);
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.booking-price-link:hover { color: var(--ink); }
 .booking-storage .storage-individuell,
 .tire-booking-form:is(:has(input[value="montage"]:checked), :has(input[value="radwechsel"]:checked):has(option[value="individuell"]:checked)) .storage-standard { display: none; }
 .tire-booking-form:is(:has(input[value="montage"]:checked), :has(input[value="radwechsel"]:checked):has(option[value="individuell"]:checked)) .storage-individuell { display: block; }
 .tire-booking-form .booking-storage { margin-top: 9px; }
 .booking-wheel-size, .booking-wheel-fallback { margin-top: 11px; }
 .tire-booking-form:not(:has(input[value="radwechsel"]:checked)) :is(.booking-wheel-size, .booking-wheel-fallback) { display: none; }
-.booking-wheel-total:not(:empty) { display: block; clear: both; margin-top: 6px; padding: 10px 0; border-top: 1px solid var(--line); font-weight: 650; }
-.tire-booking-form summary { width: fit-content; padding: 11px 0; font-weight: 650; cursor: pointer; }
-.booking-more-services { display: inline-block; max-width: 100%; }
-.booking-more-services[open] { display: block; }
-.booking-more-services summary, .booking-options summary { min-height: 44px; }
-.booking-service-note { float: right; }
-.booking-price-link.tire-price-open {
-  min-height: 44px;
-  margin: 0;
-  padding: 6px;
-  color: var(--red-dark);
-  background: transparent;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.booking-wheel-total:not(:empty) {
+  display: block;
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+  font-weight: 700;
+  line-height: 1.5;
 }
-.booking-time-note { display: flex; flex-wrap: wrap; gap: 0 5px; margin-top: 7px; }
-.booking-options { padding: 0 0 2px; border-block: 1px solid var(--line); }
-.booking-options[open] .grid { padding: 5px 0 12px; }
-.tire-booking-form .privacy { margin: 12px 0; }
-.tire-booking-form .booking-submit { width: 100%; margin: 0; }
-.booking-noscript { padding: 14px 16px; margin: 0 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.tire-booking-form summary { padding: 13px 0; font-size: 14px; font-weight: 700; cursor: pointer; }
+.tire-booking-form summary:hover { color: var(--red-dark); }
+.booking-more-services { margin: 4px 0; }
+.booking-more-services .choice-grid { margin: 10px 0 18px; }
+.booking-appointment { min-width: 0; padding-left: var(--gap); border-left: 1px solid var(--line); }
+.booking-earliest {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 46px;
+  margin: 0 0 15px;
+  padding: 8px 12px;
+  border: 1px solid var(--ink);
+  border-radius: 7px;
+  background: white;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--ink);
+  cursor: pointer;
+}
+.booking-earliest[hidden] { display: none; }
+.booking-earliest:hover { background: var(--paper); }
+.booking-earliest:disabled { color: var(--muted); cursor: wait; }
+.booking-availability { margin: 8px 0 0; font-size: 14px; font-weight: 700; }
+.booking-availability:empty { display: none; }
+.booking-time-note { display: grid; margin: 10px 0 24px; }
+.booking-time-note .hint { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.booking-options { margin-top: 16px; border-block: 1px solid var(--line); }
+.booking-options[open] .grid { grid-template-columns: minmax(0, 1fr); padding: 5px 0 16px; }
+.booking-options .upload-box { background: var(--paper); border-radius: 8px; border-color: #909aa6; }
+.booking-options .upload-icon { box-shadow: none; border-radius: 6px; }
+.tire-booking-form .privacy { margin: 14px 0; }
+.tire-booking-form .booking-submit {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  min-height: 53px;
+  margin: 0;
+  border-radius: 8px;
+  background: var(--red);
+  box-shadow: none;
+  font-weight: 800;
+}
+.booking-submit span { font-size: 21px; }
+.tire-booking-form .booking-submit:hover { background: var(--red-dark); }
+.booking-noscript { padding: 14px 16px; margin: 12px 0; border: 1px solid var(--line); border-radius: 8px; background: white; }
 .booking-noscript label { display: block; margin-bottom: 6px; }
 .booking-noscript input, .booking-noscript button { width: auto; max-width: 100%; }
+.reifentermin .tire-price-dialog-head h2 { margin: 0; letter-spacing: -.03em; }
+.reifentermin :is(.tire-pricing, .tire-price-card, .tire-price-details) { border-radius: 8px; }
+@media (max-width: 940px) {
+  .reifentermin .wrap { width: min(680px, calc(100% - 36px)); }
+  .reifentermin .tire-booking-form { grid-template-columns: minmax(0, 1fr); }
+  .booking-appointment { padding: 18px 0 0; border: 0; border-top: 1px solid var(--line); }
+}
 @media (max-width: 600px) {
-  .reifentermin .nav { min-height: 58px; }
-  .reifentermin .nav .brand span { display: none; }
-  .reifentermin .hero { padding-top: 16px; }
-  .booking-path { padding: 10px; }
-  .booking-path span { font-size: 12px; }
-  .booking-service { padding: 9px; gap: 6px; }
-  .booking-section .choice-grid, .tire-booking-form .grid { gap: 8px; }
-  .reifentermin .tire-booking-form { padding: 15px; }
+  .reifentermin { background: white; }
+  .reifentermin .nav { min-height: 62px; }
+  .reifentermin:has(#gaertner-ads-consent:not([hidden])) .layout { padding-bottom: 304px; }
+  .reifentermin .brand img { width: 116px; }
+  .reifentermin .back { font-size: 13px; }
+  .reifentermin .hero { border-bottom: 1px solid var(--line); }
+  .reifentermin h1 { margin-bottom: 6px; }
+  .booking-paths { gap: 16px; }
+  .booking-path { flex: 1; font-size: 13px; }
+  .reifentermin .tire-booking-form { padding: 20px 0 0; border: 0; }
+  .booking-section legend { margin-bottom: 12px; }
+  .tire-booking-form .booking-service { grid-template-columns: 18px 56px 1fr auto; gap: 2px 8px; padding: 11px 9px; }
+  .booking-service .booking-service-copy { display: contents; }
+  .booking-service :is(img, input) { grid-row: 1 / 4; }
+  .booking-service .booking-from { grid-column: 4; grid-row: 1; font-size: 15px; }
+  .booking-service .booking-service-copy strong { margin: 0; font-size: 15px; }
+  .booking-service .booking-service-copy small { grid-column: 3 / -1; line-height: 1.35; }
+  .booking-service-note { margin: 6px 0; font-size: 12px; }
+  .booking-service-note button { font-size: 13px; }
+  .booking-storage .booking-service-copy strong { font-size: 15px; }
+  .tire-booking-form .grid { gap: 10px; }
+  .booking-date-time :is(input, select) { padding-inline: 7px; }
 }
 @media (max-width: 440px) {
-  .booking-primary-services { grid-template-columns: 1fr; }
-  .booking-primary-services .booking-service-copy { display: flex; gap: 0 6px; flex-wrap: wrap; }
-  .tire-booking-form .grid { grid-template-columns: 1fr; }
-  .booking-more-services .choice-grid { grid-template-columns: 1fr; }
+  .tire-booking-form .grid:not(.booking-date-time) { grid-template-columns: 1fr; }
+  .booking-date-time select { text-overflow: ellipsis; }
 }
-@media (min-width: 365px) and (max-width: 440px) {
-  .tire-booking-form .booking-date-time { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
-  .booking-date-time input, .booking-date-time select { padding-inline: 7px; }
+@media (max-width: 370px) {
+  .tire-booking-form .booking-service { grid-template-columns: 18px 1fr auto; }
+  .booking-service img { display: none; }
+  .booking-service .booking-from { grid-column: 3; }
+  .booking-service .booking-service-copy small { grid-column: 2 / -1; }
+  .tire-booking-form .booking-date-time { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
 }

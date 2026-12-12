@@ -12,6 +12,7 @@ from flask import Flask,abort,request,session,redirect,url_for,jsonify
 from werkzeug.datastructures import MultiDict
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
+import mos_termination, mos_withdrawal
 from shop_service_requests import ShopOfferError,parse_shop_offer_context,MAX_CART_REQUEST_BYTES,CART_REQUEST_PATH
 
 
@@ -110,6 +111,10 @@ class ActualIntakeChecks(unittest.TestCase):
             'ReifenAnfrageBereitsVorhanden':type('ReifenAnfrageBereitsVorhanden',(Exception,),{}),
             'ReifenSlotBelegt':type('ReifenSlotBelegt',(Exception,),{})}
         names=('is_public_site_request','restrict_public_site_service','protect_csrf','create_lead','website_anfrage')
+        notices = next(node.value for node in self.tree.body if isinstance(node, ast.Assign)
+                       and any(isinstance(t, ast.Name) and t.id == 'WEBSITE_WHEEL_NOTICES' for t in node.targets))
+        self.ns.update(mos_termination=mos_termination, mos_withdrawal=mos_withdrawal,
+                       WEBSITE_WHEEL_NOTICES=ast.literal_eval(notices))
         functions=[]
         for name in names:
             fn=next(n for n in self.tree.body if isinstance(n,ast.FunctionDef) and n.name==name)

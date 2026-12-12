@@ -67,7 +67,8 @@ class FrontendChecks(unittest.TestCase):
         self.assertTrue(any(a.get('id') == 'catalog-mounting' and 'checked' in a for tag, a in tags if tag == 'input'))
         self.assertIn('/anfrage?anliegen=reifenservice&shop_leistung=raederwechsel#terminbuchung',
                       [a.get('href') for tag, a in tags if tag == 'a'])
-        self.assertIn('/static/shop_v2/reifen-groessen-640.webp', html)
+        self.assertIn('/static/shop_v2/winterreifen-coupe-800.webp', html)
+        self.assertIn('/static/shop_v2/winterreifen-coupe.webp', html)
         self.assertNotIn('reifen-groessen-hero.png', html)
 
     def test_unregistered_factory_and_literal_enable_gate(self):

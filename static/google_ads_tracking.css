@@ -9,3 +9,32 @@
 #gaertner-ads-consent button:focus-visible,#gaertner-ads-settings:focus-visible{outline:3px solid #286ba3;outline-offset:3px}
 #gaertner-ads-settings{position:fixed;z-index:2147482999;left:12px;bottom:12px;min-height:34px;padding:0 12px;border:1px solid #bfc8cf;border-radius:999px;background:#fff;color:#27313a;box-shadow:0 6px 22px #12181f21;font:700 12px/1 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}
 @media(max-width:560px){#gaertner-ads-consent{left:9px;right:9px;bottom:9px;padding:17px}}
+/* Öffentliche Werkstattseiten: kompakte Auswahl mit gleichwertigen Aktionen. */
+:is(.home-overview,.reifentermin,.modern-shop,[data-service="reifenservice"]) #gaertner-ads-consent:not([hidden]) {
+  box-sizing:border-box; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 24px;
+  max-width:978px; max-height:80dvh; overflow:auto; bottom:max(12px,env(safe-area-inset-bottom));
+  padding:15px 20px; font-size:14px; line-height:1.42; border-radius:12px;
+}
+:is(.home-overview,.reifentermin,.modern-shop,[data-service="reifenservice"]) #gaertner-ads-consent strong { margin:0; font-size:15px }
+:is(.home-overview,.reifentermin,.modern-shop,[data-service="reifenservice"]) #gaertner-ads-consent .gaertner-ads-actions {
+  grid-area:1/2/3; align-self:center; margin:0; flex-wrap:nowrap;
+}
+:is(.home-overview,.reifentermin,.modern-shop,[data-service="reifenservice"]) #gaertner-ads-consent button {
+  min-width:118px; border-radius:7px; color:#211f1e; padding:0 12px; white-space:nowrap;
+}
+:is(.home-overview,.reifentermin,.modern-shop,[data-service="reifenservice"]):has(#gaertner-ads-consent:not([hidden])) #gaertner-ads-settings { display:none }
+.home-overview [data-consent-position] #gaertner-ads-consent:not([hidden]) {
+  position:relative; inset:auto; z-index:auto; margin:0 auto 24px; width:90%; max-height:none;
+  box-shadow:0 6px 24px #2919150d; background:#fff; border-color:#e3dfd9;
+}
+:is(.home-overview,.modern-shop,[data-service="reifenservice"]) #gaertner-ads-settings {
+  display:block; position:static; min-height:44px; margin:2px auto 8px; border:0;
+  box-shadow:none; text-decoration:underline; text-underline-offset:3px; font-size:13px;
+}
+@media (max-width:760px) {
+  :is(.home-overview,.reifentermin,.modern-shop,[data-service="reifenservice"]) #gaertner-ads-consent:not([hidden]) {
+    display:block; padding:12px 14px; font-size:13px;
+  }
+  :is(.home-overview,.reifentermin,.modern-shop,[data-service="reifenservice"]) #gaertner-ads-consent p { margin:3px 0 10px }
+  :is(.home-overview,.reifentermin,.modern-shop,[data-service="reifenservice"]) #gaertner-ads-consent button { min-width:0; padding:0 5px }
+}

@@ -46003,7 +46003,13 @@ def homepage_shop_links():
 
 @app.context_processor
 def inject_homepage_shop_links():
-    return {'homepage_shop_links': homepage_shop_links()}
+    context = {'homepage_shop_links': homepage_shop_links()}
+    if has_request_context() and request.endpoint in {'shop_frontend.home', 'shop_frontend.reifen', 'oeffentlicher_shop'}:
+        # A separate public frontend must open the real booking page on the portal.
+        enquiry = homepage_portal_links()['anfrage']
+        if enquiry.startswith('https://') or (not PUBLIC_SITE_ONLY and enquiry == '/anfrage'):
+            context['shop_booking_url'] = enquiry + '?anliegen=reifenservice#terminbuchung'
+    return context
 
 
 def homepage_portal_links():

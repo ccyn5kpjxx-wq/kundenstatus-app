@@ -156,7 +156,7 @@ def create_shop_frontend_blueprint(*, url_prefix='/shop', csrf_token=None,
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Referrer-Policy'] = 'same-origin'
         response.headers['Content-Security-Policy'] = (
-            "default-src 'none'; style-src 'self'; "
+            "default-src 'none'; style-src 'self'; font-src 'self'; "
             "img-src 'self' blob: https://www.googletagmanager.com https://www.googleadservices.com "
             "https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com "
             "https://www.google.com https://www.google.de; "

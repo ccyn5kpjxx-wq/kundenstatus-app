@@ -45,6 +45,9 @@
               <a class="catalog-primary" data-shop-click="hero-felgen" href="{{ shop_felgen_url|default('#felgen') }}">Felgen entdecken</a>
               <a class="catalog-secondary" data-shop-click="hero-reifen" href="{{ shop_reifen_url|default('#reifen') }}">Reifen entdecken</a>
             {% endif %}
+            {% if shop_booking_url and category != 'felgen' %}
+              <a class="catalog-secondary" href="{{ shop_booking_url }}">Termin mit eigenen Rädern buchen</a>
+            {% endif %}
           </div>
         </div>
       </div>

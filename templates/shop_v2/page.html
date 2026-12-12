@@ -5,6 +5,9 @@
   <meta name="robots" content="{{ 'index, follow' if indexable else 'noindex, nofollow' }}">
   <meta name="shop-csrf" content="{{ csrf_token }}">
   <title>{{ title }} · Gärtner Shop · Mosbach</title>
+  {% if page_key in ['home', 'reifen'] %}
+  <meta name="description" content="{{ 'Reifen nach Größe und Saison finden, Angebote vergleichen und auf Wunsch in Mosbach montieren lassen.' if page_key == 'reifen' else 'Reifen finden, Felgen auswählen oder Kompletträder zusammenstellen. Gärtner bietet auch Montage und Räderwechsel in Mosbach.' }}">
+  {% endif %}
   <link rel="icon" href="{{ url_for('static', filename='shop_v2/logo.webp') }}" type="image/webp">
   <link rel="stylesheet" href="{{ url_for('static', filename='shop_v2/modern-shared.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='shop_v2/shop.css') }}">
@@ -22,6 +25,9 @@
   {% if hero == 'felgen.webp' %}
   <link rel="preload" as="image" href="{{ url_for('static', filename='shop_v2/felgen.webp') }}" fetchpriority="high">
   <link rel="stylesheet" href="{{ url_for('static', filename='shop_v2/wheel-hero.css') }}">
+  {% endif %}
+  {% if page_key in ['home', 'reifen'] %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='shop_v2/raeder-einstieg.css') }}">
   {% endif %}
   {% if page_key in ['warenkorb', 'order_status'] %}<script src="{{ url_for('static', filename='shop_v2/appointment.js') }}" defer></script>{% endif %}
   <script src="{{ url_for('static', filename='shop_v2/shop.js', v='20261127-reifenlink') }}" defer></script>
@@ -65,18 +71,31 @@
     <p>{{ description }}</p>
     <div class="shop-actions">
       {% if page_key == 'home' %}
-      <a class="shop-button" href="{{ url_for('shop_frontend.komplettraeder') }}">Kompletträder zusammenstellen</a>
-      <a class="shop-button shop-button-outline" href="#produktgruppen">Alle Kategorien</a>
+      <a class="shop-button" href="{{ url_for('shop_frontend.reifen') }}">Reifen finden <span aria-hidden="true">→</span></a>
+      <a class="shop-button shop-button-outline" href="{{ url_for('shop_frontend.komplettraeder') }}">Kompletträder zusammenstellen</a>
       {% else %}
       <a class="shop-button" href="{{ '#services' if page_key == 'service' else '#sortiment' }}">{{ 'Leistungen ansehen' if page_key == 'service' else 'Sortiment entdecken' }} ↗</a>
       {% endif %}
     </div>
+    {% if page_key == 'home' %}<a class="shop-browse" href="#produktgruppen">Alle Kategorien <span aria-hidden="true">↓</span></a>{% endif %}
   </div>
 </section>
 {% endif %}
+{% set fitting_url = '/anfrage?anliegen=reifenservice&shop_leistung=raederwechsel#terminbuchung' if feature_links.service_request else shop_booking_url|default('') %}
+{% if page_key in ['home', 'reifen'] and fitting_url %}
+<aside class="modern-wrap shop-fitting" aria-labelledby="fitting-heading">
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 2.5 2.5L16 13"/>
+  </svg>
+  <div><h2 id="fitting-heading">Sie haben Ihre Räder schon?</h2>
+    <p>Buchen Sie den Wechsel Ihrer Kompletträder direkt in Mosbach.</p>
+  </div>
+  <a href="{{ fitting_url }}">Termin auswählen <span aria-hidden="true">→</span></a>
+</aside>
+{% endif %}
 {% if page_key == 'home' %}
 <section class="modern-wrap shop-section">
-  <h2 id="produktgruppen">Produktgruppen</h2>
+  <h2 id="produktgruppen">Was suchen Sie?</h2>
   <nav class="shop-category-tiles" aria-labelledby="produktgruppen">
     {% for key, label in navigation if key in category_photos %}
     <a class="shop-category-tile" href="{{ url_for('shop_frontend.' + key) }}">
@@ -84,7 +103,7 @@
       <img alt="" src="/shop/media/{{ category_photos[key] }}" width="160" height="140" loading="lazy"
            {% if key == 'zubehoer' %}data-fallback-src="{{ url_for('static', filename='homepage/leistungsfotos-v2/oelservice.jpg') }}"{% endif %}>
       {% endif %}
-      <span>{{ label }}</span><i aria-hidden="true">↗</i>
+      <span>{{ label }}</span><i aria-hidden="true">→</i>
     </a>
     {% endfor %}
   </nav>

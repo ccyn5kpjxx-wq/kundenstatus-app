@@ -1,0 +1,19 @@
+{% macro icon(name) -%}
+<svg class="wi wi-{{ name }}" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+  {% if name == 'pin' %}<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/>
+  {% elif name == 'clock' %}<circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/>
+  {% elif name == 'phone' %}<path d="M5 3h3l2 5-2.4 2.4a15 15 0 0 0 6 6L16 14l5 2v3c0 1.2-.9 2.2-2.1 2.1A18 18 0 0 1 2.9 5.2C2.8 4 3.8 3 5 3Z"/>
+  {% elif name == 'person' %}<circle cx="12" cy="7.5" r="4"/><path d="M4.5 21v-2a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v2Z"/>
+  {% elif name == 'camera' %}<path d="M3.5 6.5h4L9.2 4h5.6l1.7 2.5h4a1.5 1.5 0 0 1 1.5 1.6v10.3a1.6 1.6 0 0 1-1.6 1.6H3.6A1.6 1.6 0 0 1 2 18.4V8a1.5 1.5 0 0 1 1.5-1.5Z"/><circle cx="12" cy="13" r="4"/>
+  {% elif name == 'wheel' %}<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.8"/><circle cx="12" cy="12" r="1.5"/><path d="m12 10.5 0-5.3m1.45 6.3 5-1.6m-5.55 3.3 3.1 4.3m-4.9-4.3L8 17.5m2.55-6L5.5 9.9"/>
+  {% elif name == 'calendar' %}<rect x="3" y="5" width="18" height="16" rx="2.4"/><path d="M7.5 3v4m9-4v4M3 10h18m-12.5 5.3 2.3 2.3 4.8-4.8"/>
+  {% elif name == 'pickup' %}<path d="M2 5h12v12H9m-4 0H2v-3m12-6h4l4 5v4h-1.8M14 17h2.2M2 9h6m-6 3h4"/><circle cx="7" cy="17.5" r="2"/><circle cx="18.2" cy="17.5" r="2"/>
+  {% elif name == 'arrow' %}<path d="M4 12h16m-7-7 7 7-7 7"/>
+  {% elif name == 'up-right' %}<path d="M5 19 19 5M6 5h13v13"/>
+  {% elif name == 'back' %}<path d="M20 12H4m7-7-7 7 7 7"/>
+  {% elif name == 'menu' %}<path d="M2.5 6h19m-19 6h19m-19 6h19"/>
+  {% elif name == 'close' %}<path d="m5 5 14 14m0-14L5 19"/>
+  {% elif name == 'check' %}<path d="m4 12 5 5 11-11"/>
+  {% endif %}
+</svg>
+{%- endmacro %}

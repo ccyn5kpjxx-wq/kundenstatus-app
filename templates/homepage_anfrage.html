@@ -172,15 +172,14 @@
         <nav class="booking-paths" aria-label="Reifenservice auswählen">
           <a class="booking-path" href="#terminbuchung" aria-current="page">
             <strong>Termin mit eigenen Rädern buchen</strong>
-            <span>Für vorhandene Kompletträder oder mitgebrachte lose Reifen.</span>
           </a>
           {% if formdata.get('service_context') or not (config.SHOP_FRONTEND_ENABLED and config.SHOP_ORDER_DRAFT_ENABLED and config.SHOP_CHECKOUT_ENABLED) %}
           <a class="booking-path" href="{{ url_for('website_anfrage', anliegen='reifenangebot', service_context=formdata.get('service_context') or None) }}#kurzanfrage">
-            <strong>Neue Reifen anfragen</strong><span>Persönliches Angebot mit Montage.</span>
+            <strong>Neue Reifen anfragen</strong><span aria-hidden="true">↗</span>
           </a>
           {% else %}
           <a class="booking-path" href="{{ homepage_shop_links.reifen }}?montage=1">
-            <strong>Reifen mit Montage bestellen</strong><span>Im Shop Reifen und Wunschtermin wählen.</span>
+            <strong>Reifen mit Montage bestellen</strong><span aria-hidden="true">↗</span>
           </a>
           {% endif %}
         </nav>
@@ -598,27 +597,64 @@
       );
       leistungen.forEach(feld => feld.addEventListener('change', pruefeLeistung));
       pruefeLeistung();
-      const dauerHinweis = 'Voraussichtliche Arbeits- und Wartezeit: ca. 30–45 Minuten.';
+      const naechsterTag = document.querySelector('.booking-earliest');
+      naechsterTag.hidden = false;
       let abfrage = 0;
-      datum.addEventListener('change', async () => {
+      const freizeiten = async tag => {
+        const antwort = await fetch({{ url_for('reifenservice_termine')|tojson }} + '?datum=' + encodeURIComponent(tag), {cache:'no-store'});
+        if (!antwort.ok) throw new Error('Zeiten nicht verfügbar');
+        const daten = await antwort.json();
+        if (!Array.isArray(daten.zeiten)) throw new Error('Ungültige Antwort');
+        return daten.zeiten;
+      };
+      const terminDatum = new Intl.DateTimeFormat('de-DE', {weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC'});
+      const zeigeZeiten = (tag, zeiten) => {
+        zeit.replaceChildren(new Option(zeiten.length ? 'Uhrzeit wählen' : 'Keine Zeit frei', ''));
+        zeiten.forEach(wert => zeit.add(new Option(wert + ' Uhr', wert)));
+        hinweis.textContent = zeiten.length
+          ? terminDatum.format(tag) + ' · ' + (zeiten.length === 1 ? 'Ein Termin frei' : zeiten.length + ' Termine frei') + ' ab ' + zeiten[0] + ' Uhr'
+          : 'An diesem Tag ist kein Termin frei. Bitte wählen Sie ein anderes Datum.';
+      };
+      async function ladeZeiten(suche) {
         const nr = ++abfrage;
-        zeit.replaceChildren(new Option(datum.value ? 'Zeiten laden …' : 'Erst Datum wählen', ''));
-        hinweis.textContent = dauerHinweis;
-        if (!datum.value) return;
+        const start = suche ? datum.min : datum.value;
+        naechsterTag.disabled = Boolean(start);
+        if (!suche) zeit.replaceChildren(new Option(start ? 'Zeiten laden …' : 'Datum zuerst', ''));
+        hinweis.textContent = '';
+        if (!start) return;
+        hinweis.textContent = suche ? 'Wir prüfen die nächsten sieben Tage …' : 'Freie Uhrzeiten werden geladen …';
         try {
-          const antwort = await fetch({{ url_for('reifenservice_termine')|tojson }} + '?datum=' + encodeURIComponent(datum.value), {cache:'no-store'});
-          if (!antwort.ok) throw new Error('Zeiten nicht verfügbar');
-          const daten = await antwort.json();
-          if (nr !== abfrage) return;
-          zeit.replaceChildren(new Option(daten.zeiten.length ? 'Uhrzeit wählen' : 'Keine Zeit frei', ''));
-          daten.zeiten.forEach(wert => zeit.add(new Option(wert + ' Uhr', wert)));
-          hinweis.textContent = daten.zeiten.length ? dauerHinweis : 'Bitte einen anderen Tag wählen. Sonntag geschlossen.';
+          // UTC hält die Datumsfolge auch am Wechsel der Sommerzeit stabil.
+          const tag = new Date(start + 'T00:00:00Z');
+          for (let i = 0; i < (suche ? 7 : 1); i++, tag.setUTCDate(tag.getUTCDate() + 1)) {
+            const iso = tag.toISOString().slice(0, 10);
+            const zeiten = await freizeiten(iso);
+            if (nr !== abfrage) return;
+            if (suche && !zeiten.length) continue;
+            datum.value = iso;
+            zeigeZeiten(tag, zeiten);
+            if (suche && document.activeElement === document.body) zeit.focus({preventScroll: true});
+            return;
+          }
+          hinweis.textContent = 'In den nächsten sieben Tagen ist kein Termin frei. Bitte wählen Sie ein späteres Datum.';
         } catch (_fehler) {
           if (nr !== abfrage) return;
-          zeit.replaceChildren(new Option('Keine Auskunft', ''));
-          hinweis.textContent = 'Bitte das Datum erneut wählen oder uns anrufen.';
+          if (!suche) zeit.replaceChildren(new Option('Keine Auskunft', ''));
+          hinweis.textContent = 'Die Zeiten konnten nicht geladen werden. Bitte versuchen Sie es erneut oder rufen Sie uns an.';
+        } finally {
+          if (nr === abfrage) naechsterTag.disabled = false;
+        }
+      }
+      datum.addEventListener('change', () => ladeZeiten(false));
+      zeit.addEventListener('change', () => {
+        // Eine manuell gewählte Uhrzeit hat Vorrang vor der laufenden Suche.
+        if (naechsterTag.disabled) {
+          abfrage++;
+          naechsterTag.disabled = false;
+          hinweis.textContent = '';
         }
       });
+      naechsterTag.addEventListener('click', () => ladeZeiten(true));
     })();
   </script>
   {% if formdata.get('anliegen') == 'reifenservice' and not gesendet %}{% with reifen_buchung=true %}{% include "_homepage_reifenpreise.html" %}{% endwith %}{% endif %}

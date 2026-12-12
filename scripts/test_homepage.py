@@ -37,7 +37,7 @@ def main():
     css = client.get("/static/homepage/homepage-kompakt.css")
     hero_html = html.split('aria-labelledby="hero-title"', 1)[1].split('</section>', 1)[0]
     heading = re.search(r'<h1\b[^>]*>(.*?)</h1>', hero_html, re.S)
-    heading_text = ' '.join(unescape(re.sub(r'<[^>]+>', ' ', heading[1])).split()) if heading else ''
+    heading_text = ' '.join(unescape(re.sub(r'<[^>]+>', '', heading[1].replace('<br>', ' '))).split()) if heading else ''
     season_html = html.split('id="aktuell"', 1)[1].split('</section>', 1)[0]
     deck_html = season_html.split('data-current-deck', 1)[1]
     services_html = html.split('id="leistungen"',1)[1].split('</section>',1)[0]
@@ -163,6 +163,7 @@ def main():
         with patch.object(portal, "homepage_jahreszeit", return_value=expected):
             seasonal_response = client.get("/homepage")
         seasonal_html = seasonal_response.get_data(as_text=True)
+        shop_motif = "winterreifen-coupe" if key in ("herbst", "winter") else "reifen-coupe"
         season_photo_path = image_path(expected['hero_bild'])
         season_photo = re.search(r'<img\b[^>]*src="' + re.escape(season_photo_path) + r'"[^>]*>', seasonal_html)
         season_checks[f"Homepage mit vollstaendigen {key}-Motiven"] = (
@@ -171,13 +172,15 @@ def main():
             and season_photo is not None and 'loading="lazy"' in season_photo[0]
             and f'href="{season_photo_path}"' not in seasonal_html.split('</head>', 1)[0]
             and expected['reifen_titel'] in seasonal_html
-            and image_path('homepage/karte-reifen-v2-20261021.webp') in seasonal_html
+            and f"/static/shop_v2/{shop_motif}.webp" in seasonal_html
+            and f"/static/shop_v2/{shop_motif}-800.webp" in seasonal_html
             and client.get(season_photo_path).status_code == 200
-            and client.get('/static/homepage/karte-reifen-v2-20261021.webp').status_code == 200
+            and all(client.get(f"/static/shop_v2/{shop_motif}{size}.webp").status_code == 200
+                    for size in ("", "-800"))
         )
     season_checks["Oel- und Pflegekarten mit erreichbaren Bildern"] = all(
-        image_path('homepage/' + name) in deck_html and client.get('/static/homepage/' + name).status_code == 200
-        for name in ('karte-oelservice-20261021.webp', 'karte-pflege-v2-20261021.webp')
+        src in deck_html and client.get(src).status_code == 200
+        for src in (image_path('homepage/karte-oelservice-20261021.webp'), '/static/homepage/pflege-rsq8.webp')
     )
     checks.update(season_checks)
     print_checks(season_checks)
@@ -189,7 +192,7 @@ def main():
     original_lead_mail = portal.sende_website_lead_benachrichtigung
     original_lead_notice = portal.lead_notice
     original_notify_lead_workshop = portal.notify_lead_workshop
-    def fake_create_lead(payload):
+    def fake_create_lead(payload, *, notify_wheel_service=True):
         captured["payload"] = payload
         return 991
 

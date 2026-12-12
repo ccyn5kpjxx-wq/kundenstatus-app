@@ -19,27 +19,45 @@
     <ul class="errors" role="alert">{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
   {% endif %}
 
-  <fieldset class="booking-section">
-    <legend>Was bringen Sie mit?</legend>
+  <fieldset class="booking-section booking-services">
+    <legend><span class="booking-step" aria-hidden="true">01</span>Was bringen Sie mit?</legend>
     <div class="choice-grid booking-primary-services">
       {% for key in hauptleistungen %}
         <label class="choice booking-service">
           <input type="radio" name="reifen_leistung" value="{{ key }}"{% if hauptauswahl == [key] %} checked{% endif %}>
-          <span class="booking-service-copy"><strong>{{ reifen_leistungen[key] }}</strong>
-            <small>{{ 'Meine Reifen sind bereits auf Felgen montiert.' if key == 'radwechsel' else 'Ich bringe lose Reifen mit. Die Werkstatt zieht sie auf meine Felgen auf.' }}</small>
-          </span>
+          {% if key == 'radwechsel' %}
+            <img {{ image_attrs('homepage/karte-reifen-v2-20261021.webp', sizes='92px', dimensions=true) }} alt="">
+            <span class="booking-service-copy">
+              <strong>Kompletträder</strong>
+              <small>Radwechsel / Saisonwechsel</small>
+              <small>Die Reifen sitzen bereits auf den Felgen.</small>
+            </span>
+            <span class="booking-from">ab {{ money(radwechsel_preise['bis17']['radwechsel']) }}</span>
+          {% else %}
+            <img {{ image_attrs('homepage/leistungsfotos-v2/reifenmontage.jpg', sizes='92px', dimensions=true) }} alt="">
+            <span class="booking-service-copy">
+              <strong>Lose Reifen</strong>
+              <small>Reifenmontage</small>
+              <small>Wir ziehen die Reifen auf Ihre Felgen und wuchten sie aus.</small>
+            </span>
+            <span class="booking-from">ab {{ money(9000) }}</span>
+          {% endif %}
         </label>
       {% endfor %}
     </div>
+    <div class="booking-service-note">
+      <span>Für vier Räder am Standard-Pkw inkl. MwSt.</span>
+      <button class="tire-price-open booking-price-link" type="button" data-tire-price-open aria-haspopup="dialog" aria-controls="reifenpreise">Alle Preise</button>
+    </div>
     <label class="choice booking-storage">
       <input type="checkbox" name="reifen_leistung" value="einlagerung"{% if 'einlagerung' in reifen_auswahl %} checked{% endif %}>
-      <span class="booking-service-copy"><strong>Zweiten Radsatz einlagern</strong>
-        <small class="storage-standard">+{{ money(einlagerung_cent) }} für vier Kompletträder eines Standard-Pkw bis 20 Zoll, bis zu sechs Monate.</small>
+      <span class="booking-service-copy"><strong>Reifeneinlagerung</strong>
+        <small class="storage-standard">+{{ money(einlagerung_cent) }} für vier Kompletträder bis 20 Zoll, bis zu sechs Monate.</small>
         <small class="storage-individuell">Für lose Reifen, größere Räder oder besonderen Aufwand klären wir die Einlagerung und den Preis persönlich.</small>
       </span>
     </label>
     <div class="booking-wheel-size field">
-      <label for="radwechsel-groesse">Radgröße für den Satzpreis</label>
+      <label for="radwechsel-groesse">Radgröße für den Gesamtpreis</label>
       <select id="radwechsel-groesse" name="radwechsel_groesse">
         <option value="">Größe noch offen</option>
         {% for key, label in radwechsel_groessen.items() %}
@@ -56,57 +74,62 @@
         {% endfor %}
       </div>
     </details>
-    <div class="booking-service-note">
-      <button class="tire-price-open booking-price-link" type="button" data-tire-price-open aria-haspopup="dialog" aria-controls="reifenpreise">Preise ansehen</button>
-    </div>
     <output class="booking-wheel-total" data-radwechsel-preise="{{ radwechsel_preise|tojson|forceescape }}" aria-live="polite"></output>
     <noscript><p class="booking-wheel-fallback">Mit Einlagerung für vier Standardräder bis 17 Zoll {{ money(radwechsel_preise['bis17']['einlagerung+radwechsel']) }}, von 18 bis 20 Zoll {{ money(radwechsel_preise['18_20']['einlagerung+radwechsel']) }}. Mit Wuchten {{ money(radwechsel_preise['bis17']['einlagerung+radwechsel+wuchten']) }} bzw. {{ money(radwechsel_preise['18_20']['einlagerung+radwechsel+wuchten']) }}. Alle Preise inklusive MwSt.</p></noscript>
   </fieldset>
 
-  <fieldset class="booking-section">
-    <legend>Termin wählen</legend>
-    <div class="grid booking-date-time">
-      <div class="field">
-        <label for="wunschdatum">Datum</label>
-        <input id="wunschdatum" name="wunschdatum" type="date" min="{{ today_iso }}" value="{{ formdata.get('wunschdatum', '') }}" required>
+  <div class="booking-appointment">
+    <fieldset class="booking-section">
+      <legend><span class="booking-step" aria-hidden="true">02</span>Termin wählen</legend>
+      <button class="booking-earliest" type="button" hidden>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg>
+        Nächsten freien Tag finden
+      </button>
+      <div class="grid booking-date-time">
+        <div class="field">
+          <label for="wunschdatum">Datum</label>
+          <input id="wunschdatum" name="wunschdatum" type="date" min="{{ today_iso }}" value="{{ formdata.get('wunschdatum', '') }}" required>
+        </div>
+        <div class="field">
+          <label for="wunschzeit">Freie Uhrzeit</label>
+          <select id="wunschzeit" name="wunschzeit" aria-describedby="reifen-slot-hinweis" required>
+            <option value="">{% if not formdata.get('wunschdatum') %}Datum zuerst{% elif reifen_slots %}Uhrzeit wählen{% else %}Keine Zeit frei{% endif %}</option>
+            {% for zeit in reifen_slots %}<option value="{{ zeit }}"{% if formdata.get('wunschzeit') == zeit %} selected{% endif %}>{{ zeit }} Uhr</option>{% endfor %}
+          </select>
+        </div>
       </div>
-      <div class="field">
-        <label for="wunschzeit">Freie Uhrzeit</label>
-        <select id="wunschzeit" name="wunschzeit" aria-describedby="reifen-slot-hinweis" required>
-          <option value="">{% if not formdata.get('wunschdatum') %}Erst Datum wählen{% elif reifen_slots %}Uhrzeit wählen{% else %}Keine Zeit frei{% endif %}</option>
-          {% for zeit in reifen_slots %}<option value="{{ zeit }}"{% if formdata.get('wunschzeit') == zeit %} selected{% endif %}>{{ zeit }} Uhr</option>{% endfor %}
-        </select>
+      <p class="booking-availability" id="reifen-slot-hinweis" role="status">{% if formdata.get('wunschdatum') and not reifen_slots %}An diesem Tag ist kein Termin frei. Bitte wählen Sie ein anderes Datum.{% endif %}</p>
+      <div class="booking-time-note">
+        <span class="hint">Voraussichtliche Arbeits- und Wartezeit: ca. 30–45 Minuten.</span>
+        <span class="hint">Wir reservieren einen Stundenblock mit Planungspuffer.</span>
       </div>
-    </div>
-    <div class="booking-time-note">
-      <span class="hint" id="reifen-slot-hinweis" aria-live="polite">Voraussichtliche Arbeits- und Wartezeit: ca. 30–45 Minuten.</span>
-      <span class="hint">Wir reservieren einen Stundenblock mit Planungspuffer.</span>
-    </div>
-  </fieldset>
+    </fieldset>
 
-  <fieldset class="booking-section">
-    <legend>Ihre Kontaktdaten</legend>
-    <div class="grid">
-      <div class="field"><label for="name">Name</label><input id="name" name="name" maxlength="120" minlength="2" autocomplete="name" value="{{ formdata.get('name', '') }}" required></div>
-      <div class="field"><label for="telefon">Telefonnummer</label><input id="telefon" name="telefon" type="tel" maxlength="80" autocomplete="tel" value="{{ formdata.get('telefon', '') }}" required></div>
-    </div>
-  </fieldset>
+    <fieldset class="booking-section">
+      <legend><span class="booking-step" aria-hidden="true">03</span>Ihre Kontaktdaten</legend>
+      <div class="grid">
+        <div class="field"><label for="name">Name</label><input id="name" name="name" maxlength="120" minlength="2" autocomplete="name" value="{{ formdata.get('name', '') }}" required></div>
+        <div class="field"><label for="telefon">Telefonnummer</label><input id="telefon" name="telefon" type="tel" maxlength="80" autocomplete="tel" value="{{ formdata.get('telefon', '') }}" required></div>
+      </div>
+    </fieldset>
 
-  <details class="booking-options"{% if errors or formdata.get('email') or formdata.get('fahrzeug') or formdata.get('kennzeichen') or formdata.get('nachricht') %} open{% endif %}>
-    <summary>Optionale Angaben und Fotos</summary>
-    <div class="grid">
-      <div class="field"><label for="email">E-Mail für die Terminbestätigung</label><input id="email" name="email" type="email" maxlength="200" autocomplete="email" value="{{ formdata.get('email', '') }}"></div>
-      <div class="field"><label for="fahrzeug">Fahrzeug</label><input id="fahrzeug" name="fahrzeug" maxlength="160" placeholder="z. B. VW Golf" value="{{ formdata.get('fahrzeug', '') }}"></div>
-      <div class="field"><label for="kennzeichen">Kennzeichen</label><input id="kennzeichen" name="kennzeichen" maxlength="30" placeholder="z. B. MOS AB 123" value="{{ formdata.get('kennzeichen', '') }}"></div>
-      <div class="field full"><label for="nachricht">Reifengröße oder weitere Hinweise</label><textarea id="nachricht" name="nachricht" maxlength="2000">{{ formdata.get('nachricht', '') }}</textarea></div>
-      <label class="upload-box" for="bilder">
-        <span class="upload-icon" aria-hidden="true">＋</span>
-        <span class="upload-copy"><strong>Bilder hinzufügen</strong><span>Fotos sind optional. Bis zu {{ bilder_max_anzahl }} Bilder (JPG, PNG, WebP oder HEIC), je {{ bilder_max_datei_mb }} MB, zusammen max. {{ bilder_max_gesamt_mb }} MB.</span></span>
-        <input id="bilder" name="bilder" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,.heic" data-max-files="{{ bilder_max_anzahl }}" data-max-file-mb="{{ bilder_max_datei_mb }}" data-max-total-mb="{{ bilder_max_gesamt_mb }}">
-      </label>
-      <div class="photo-preview" id="photo-preview" aria-live="polite"></div>
-    </div>
-  </details>
-  <p class="privacy">Wir verwenden Ihre Angaben zur Terminabwicklung. <a href="{{ url_for('datenschutz_seite') }}" target="_blank" rel="noopener">Datenschutzerklärung</a></p>
-  <button class="button booking-submit" type="submit">Termin buchen</button>
+    <details class="booking-options"{% if errors or formdata.get('email') or formdata.get('fahrzeug') or formdata.get('kennzeichen') or formdata.get('nachricht') %} open{% endif %}>
+      <summary>Optionale Angaben und Fotos</summary>
+      <div class="grid">
+        <div class="field"><label for="email">E-Mail für die Terminbestätigung</label><input id="email" name="email" type="email" maxlength="200" autocomplete="email" value="{{ formdata.get('email', '') }}"></div>
+        <div class="field"><label for="fahrzeug">Fahrzeug</label><input id="fahrzeug" name="fahrzeug" maxlength="160" placeholder="z. B. VW Golf" value="{{ formdata.get('fahrzeug', '') }}"></div>
+        <div class="field"><label for="kennzeichen">Kennzeichen</label><input id="kennzeichen" name="kennzeichen" maxlength="30" placeholder="z. B. MOS AB 123" value="{{ formdata.get('kennzeichen', '') }}"></div>
+        <div class="field full"><label for="nachricht">Reifengröße oder weitere Hinweise</label><textarea id="nachricht" name="nachricht" maxlength="2000">{{ formdata.get('nachricht', '') }}</textarea></div>
+        <label class="upload-box" for="bilder">
+          <span class="upload-icon" aria-hidden="true">＋</span>
+          <span class="upload-copy"><strong>Bilder hinzufügen</strong><span>Fotos sind optional. Bis zu {{ bilder_max_anzahl }} Bilder (JPG, PNG, WebP oder HEIC), je {{ bilder_max_datei_mb }} MB, zusammen max. {{ bilder_max_gesamt_mb }} MB.</span></span>
+          <input id="bilder" name="bilder" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,.heic" data-max-files="{{ bilder_max_anzahl }}" data-max-file-mb="{{ bilder_max_datei_mb }}" data-max-total-mb="{{ bilder_max_gesamt_mb }}">
+        </label>
+        <div class="photo-preview" id="photo-preview" aria-live="polite"></div>
+      </div>
+    </details>
+    <p class="privacy">Wir verwenden Ihre Angaben zur Terminabwicklung. <a href="{{ url_for('datenschutz_seite') }}" target="_blank" rel="noopener">Datenschutzerklärung</a></p>
+    <button class="button booking-submit" type="submit">Termin buchen <span aria-hidden="true">→</span></button>
+  </div>
 </form>
+<p class="booking-help">Fragen zum Termin? <a href="{{ werkstatt_oeffentlich.telefon_url }}">{{ werkstatt_oeffentlich.telefon }}</a></p>

@@ -73,7 +73,12 @@ class HomepageImagePerformanceTest(unittest.TestCase):
         priority_images = [image for image in markup.images if image.get("fetchpriority") == "high"]
         self.assertEqual(len(priority_images), 1)
         hero = priority_images[0]
-        self.assertEqual(hero["src"], "/static/homepage/fahrzeuglackierung.webp")
+        self.assertEqual(hero["src"], "/static/homepage/lack-coupe-rot.webp")
+        self.assertIn("1000w", hero["srcset"])
+        for candidate in hero["srcset"].split(", "):
+            filename, width = candidate.rsplit(" ", 1)
+            with Image.open(static_path(filename)) as variant:
+                self.assertEqual(variant.width, int(width[:-1]))
         with Image.open(static_path(hero["src"])) as photo:
             self.assertEqual(photo.size, (int(hero["width"]), int(hero["height"])))
         self.assertEqual(len(markup.preloads), 1)
@@ -81,6 +86,24 @@ class HomepageImagePerformanceTest(unittest.TestCase):
         self.assertEqual(preload["href"], hero["src"])
         self.assertEqual(preload.get("imagesrcset"), hero.get("srcset"))
         self.assertEqual(preload.get("imagesizes"), hero.get("sizes"))
+
+    def test_alternate_hero_images_use_responsive_workshop_motifs(self):
+        html = self.client.get("/homepage").get_data(as_text=True)
+        hero = html.split('aria-labelledby="hero-title"', 1)[1].split('</section>', 1)[0]
+        images = Markup(hero).images[1:]
+        self.assertEqual([image["src"] for image in images], [
+            "/static/homepage/lackierkabine-rot.webp", "/static/homepage/pflege-rsq8.webp",
+        ])
+        for image in images:
+            self.assertEqual(image["loading"], "lazy")
+            self.assertTrue(image["alt"])
+            self.assertIn("74vw", image["sizes"])
+            for candidate in image["srcset"].split(", "):
+                filename, width = candidate.rsplit(" ", 1)
+                with Image.open(static_path(filename)) as variant:
+                    self.assertEqual(variant.width, int(width[:-1]))
+                    if filename == image["src"]:
+                        self.assertEqual(variant.size, (int(image["width"]), int(image["height"])))
 
     def test_public_pages_render_responsive_reachable_images(self):
         paths = ["/homepage", "/team", "/leistungen", "/geschaeftspartner", "/portale", "/karriere", "/anfrage?anliegen=reifenservice"]

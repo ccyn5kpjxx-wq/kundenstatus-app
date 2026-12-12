@@ -1,0 +1,246 @@
+/* Eigene Gestaltung ausschließlich für die öffentliche Reifenservice-Seite. */
+@font-face {
+  font-family: Manrope;
+  src: url("../mos-portal/manrope-latin.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root {
+  --ink: #1d1b19;
+  --muted: #605d59;
+  --red: #d9231a;
+  --red-dark: #b51c14;
+  --line: #e3dfd9;
+  --paper: #f7f5f1;
+  --gutter: clamp(20px, 6vw, 90px);
+  --space: clamp(38px, 4vw, 62px);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: white;
+  font: 500 16px/1.55 Manrope, system-ui, sans-serif;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration: none; }
+a:hover { color: var(--red-dark); }
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid #ee6a33; outline-offset: 4px; }
+.skip-link { position: absolute; top: 8px; left: 8px; z-index: 3; padding: 8px; background: white; }
+.skip-link:not(:focus) { clip-path: inset(100%); pointer-events: none; }
+.wrap { width: min(1320px, 100% - var(--gutter) * 2); margin: 0 auto; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { font-weight: 800; line-height: 1.12; }
+h2 { font-size: clamp(30px, 3vw, 42px); letter-spacing: -.047em; }
+h3 { font-size: 19px; letter-spacing: -.02em; }
+.wi { flex: none; width: 20px; height: 20px; }
+.site-nav, .detail-phone, .actions, .button, .duration, .detail-breadcrumb, .all-rates { display: flex; align-items: center; }
+.site-nav { gap: clamp(20px, 3vw, 40px); min-height: 84px; font-size: 15px; font-weight: 750; }
+.brand { margin-right: auto; }
+.brand img { display: block; width: 156px; height: auto; }
+.detail-phone { gap: 9px; }
+.detail-phone .wi { color: var(--red); }
+.site-nav .detail-overview { min-height: 44px; padding: 0; }
+.actions { flex-wrap: wrap; gap: 12px; }
+.button {
+  gap: 10px;
+  min-height: 54px;
+  padding: 12px 21px;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.35;
+  border-radius: 8px;
+}
+.button.red { background: var(--red); color: white; }
+.button.red:hover { background: var(--red-dark); }
+.button.light { background: white; color: var(--ink); }
+.button.light:hover { color: var(--red-dark); }
+.button.outline { border: 1px solid var(--ink); }
+.button.outline:hover { border-color: var(--red-dark); }
+
+/* Werkstattaufnahme mit Platz für den Text links und mobil darunter. */
+.service-detail-hero {
+  isolation: isolate;
+  position: relative;
+  color: white;
+  background: #201d1b;
+}
+.service-detail-photo {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -2;
+  width: 61%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 54%;
+}
+.service-detail-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #201d1b 2%, #201d1b 39%, rgba(32,29,27,.82) 48%, rgba(32,29,27,.22) 70%, rgba(60,39,19,.07));
+}
+.service-detail-inner { padding-block: clamp(34px, 3vw, 54px) clamp(36px, 3.5vw, 62px); }
+.detail-breadcrumb { gap: 12px; color: #ede8e0; font-size: 14px; font-weight: 650; }
+.detail-breadcrumb a:hover { color: white; text-decoration: underline; text-underline-offset: 4px; }
+.detail-breadcrumb [aria-hidden] { opacity: .6; }
+h1 {
+  margin: 24px 0 16px;
+  font-size: clamp(58px, 5.3vw, 84px);
+  line-height: 1.01;
+  letter-spacing: -.057em;
+}
+h1 span { color: #f34239; }
+.detail-breadcrumb::before, .work-inner .eyebrow::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 14px;
+  margin: 0 16px 0 3px;
+  background: var(--red);
+  box-shadow: 8px 0 var(--red), 16px 0 var(--red);
+  transform: skewX(-25deg);
+}
+.work-inner .eyebrow { display: flex; align-items: center; gap: 12px; }
+.intro { text-wrap: pretty; max-width: min(48%, 510px); color: #f5f2ee; font-size: clamp(17px, 1.32vw, 20px); line-height: 1.55; }
+.service-detail-hero .actions { margin: 26px 0 15px; }
+.duration { gap: 8px; font-size: 14px; color: #f5f2ee; }
+.duration .wi { width: 17px; height: 17px; }
+.service-detail-hero :focus-visible { outline-color: white; }
+
+/* Bruttopreise für einen Satz Räder. */
+.service-rates { padding: clamp(32px, 3vw, 52px) 0 var(--space); }
+.rates-head, .rates-grid { display: grid; align-items: center; }
+.rates-head { grid-template-columns: 1fr auto; gap: 18px; }
+.rates-head p { margin-top: 8px; font-size: 14px; color: var(--muted); }
+.all-rates {
+  min-height: 44px;
+  padding: 6px 0;
+  border: 0;
+  gap: 8px;
+  color: var(--red-dark);
+  font-weight: 800;
+  background: transparent;
+}
+.all-rates:hover { text-decoration: underline; text-underline-offset: 4px; }
+.rates-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  margin-top: 24px;
+  padding-top: 26px;
+  border-top: 1px solid var(--line);
+}
+.rates-grid article {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px 12px;
+  align-content: start;
+  align-items: baseline;
+}
+.rates-grid article:not(:last-child) { padding-right: clamp(20px, 2.2vw, 36px); }
+.rates-grid article + article { padding-left: clamp(20px, 2.2vw, 36px); border-left: 1px solid var(--line); }
+.rates-grid strong { font-size: clamp(27px, 2.25vw, 34px); letter-spacing: -.043em; line-height: 1.15; white-space: nowrap; font-weight: 800; }
+.rates-grid small { font-size: 14px; font-weight: 650; letter-spacing: 0; }
+.rates-grid p { grid-column: 1 / -1; color: var(--muted); font-size: 15px; text-wrap: pretty; }
+.tire-pricing .eyebrow { color: var(--red-dark); }
+.tire-pricing .tire-price-dialog-head h2 { margin-bottom: 0; }
+.tire-pricing .tire-price-action .button { width: fit-content; }
+.eyebrow { color: var(--red-dark); font-size: 13px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+
+/* Leistungsumfang und Kontakt. */
+.service-detail-work { background: var(--paper); }
+.work-inner, .contact-inner { display: grid; gap: clamp(30px, 6vw, 95px); align-items: center; padding-block: var(--space); }
+.work-inner { grid-template-columns: 1fr 1.04fr; }
+.work-inner img { width: 100%; height: 100%; max-height: 510px; object-fit: cover; border-radius: 8px; }
+.work-inner h2 { margin: 8px 0 24px; }
+.work-inner details { border-top: 1px solid #d5d2cd; }
+.work-inner details:last-child { border-bottom: 1px solid #d5d2cd; }
+.work-inner summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-block: 14px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 17px;
+  font-weight: 750;
+}
+.work-inner summary::-webkit-details-marker { display: none; }
+.work-inner summary:hover { color: var(--red-dark); }
+.work-inner summary::after { content: "+"; font-size: 24px; line-height: 1; font-weight: 550; color: var(--red-dark); }
+.work-inner details[open] summary::after { content: "−"; }
+.work-inner details p { padding-bottom: 18px; color: var(--muted); }
+.contact-inner { grid-template-columns: minmax(0, 1fr) auto; border-bottom: 1px solid var(--line); }
+.contact-inner .actions { display: grid; }
+.contact-inner p { margin-top: 16px; max-width: 580px; color: var(--muted); }
+.contact-inner strong { color: var(--ink); }
+.detail-related { padding-block: var(--space); }
+.detail-related h2 { margin-bottom: 18px; font-size: clamp(24px, 2.5vw, 32px); }
+.detail-related div { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 0 32px; }
+.detail-related a { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 46px; padding-block: 8px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 700; }
+.detail-related span { color: var(--muted); }
+.site-footer { background: #201d1b; color: white; }
+.detail-footer, .detail-footer nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; }
+.detail-footer { justify-content: space-between; padding-block: 28px; font-size: 14px; }
+.detail-footer a { padding-block: 9px; color: #ede8e0; }
+.detail-footer a:hover { color: white; text-decoration: underline; }
+
+@media (max-width: 1040px) {
+  .rates-grid article { grid-template-columns: 1fr; gap: 6px; }
+  .rates-grid strong { margin-bottom: 4px; }
+  .detail-related div { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .detail-footer { flex-direction: column; align-items: start; }
+}
+@media (max-width: 900px) {
+  .site-nav { min-height: 72px; }
+  .brand img { width: 134px; }
+  .service-detail-hero .actions { display: grid; width: fit-content; }
+  .duration { max-width: 380px; align-items: flex-start; }
+  .duration .wi { margin-top: 2px; }
+  .intro { text-wrap: pretty; max-width: 55%; }
+  .service-detail-hero::before { background: linear-gradient(90deg,#201d1b 39%,rgba(32,29,27,.8) 52%,rgba(32,29,27,.1) 78%); }
+  .work-inner { gap: 32px; }
+  .detail-related div { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 720px) {
+  .wrap { width: calc(100% - 38px); }
+  .site-nav { gap: 16px; min-height: 66px; }
+  .detail-phone { width: 42px; height: 42px; justify-content: center; border-radius: 50%; background: #f9eeec; }
+  .detail-home, .detail-phone span { display: none; }
+  .service-detail-photo { width: 100%; height: clamp(230px, 56vw, 335px); object-position: 50% 51%; }
+  .service-detail-hero::before { background: linear-gradient(0deg,#201d1b calc(100% - clamp(230px, 56vw, 335px)),rgba(32,29,27,.06) 96%); }
+  .service-detail-inner { padding: clamp(148px, 38vw, 224px) 0 28px; }
+  .detail-breadcrumb { font-size: 13px; gap: 8px; }
+  h1 { font-size: clamp(43px, 11vw, 62px); margin: 14px 0 12px; }
+  .intro { text-wrap: pretty; max-width: 505px; font-size: 16px; }
+  .service-detail-hero .actions { width: 100%; gap: 10px; margin: 20px 0 14px; }
+  .duration { font-size: 13px; max-width: none; }
+  .button { min-height: 50px; font-size: 14px; padding: 11px 15px; }
+  .service-rates { display: flex; flex-direction: column; }
+  .rates-head { display: contents; }
+  .all-rates { order: 1; margin-top: 14px; align-self: flex-start; }
+  .rates-grid { grid-template-columns: 1fr; padding: 0; margin-top: 18px; }
+  .rates-grid article { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; padding: 18px 0; }
+  .rates-grid article:not(:last-child) { padding-right: 0; }
+  .rates-grid article + article { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; }
+  .rates-grid strong { margin: 0; }
+  .work-inner, .contact-inner { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .work-inner img { max-height: 215px; }
+  .work-inner summary { font-size: 16px; }
+}
+@media (max-width: 500px) {
+  .detail-related div { grid-template-columns: 1fr; }
+  .detail-footer nav { gap: 0 16px; }
+}
+@media (max-width: 380px) {
+  .brand img { width: 103px; }
+  .site-nav { gap: 10px; }
+  .site-nav .detail-overview { font-size: 13px; }
+  .detail-breadcrumb { font-size: 12px; }
+  .service-detail-hero .button { padding-inline: 8px; font-size: 13px; }
+  .rates-grid h3 { font-size: 17px; }
+}

@@ -1,12 +1,13 @@
 <section class="modern-wrap tyre-finder" aria-labelledby="shop-title">
   <div class="tyre-finder-main">
     <div class="tyre-finder-intro">
+      {% set tyre_photo = 'shop_v2/reifen-coupe' if request.args.get('season') == 'summer' else 'shop_v2/winterreifen-coupe' %}
       <picture>
-        <source media="(max-width: 740px)" srcset="{{ url_for('static', filename='shop_v2/reifen-groessen-640.webp') }}">
-        <img src="{{ url_for('static', filename='shop_v2/' + hero) }}" width="1200" height="800" alt="" fetchpriority="high">
+        <source media="(max-width: 740px)" srcset="{{ url_for('static', filename=tyre_photo ~ '-800.webp') }}">
+        <img src="{{ url_for('static', filename=tyre_photo ~ '.webp') }}" width="1536" height="1024" alt="" fetchpriority="high">
       </picture>
-      <h1 id="shop-title">Reifen für Ihr Auto.</h1>
-      <p>Nach Hause liefern oder bei uns in Mosbach montieren lassen.</p>
+      <h1 id="shop-title">Reifen finden.</h1>
+      <p>Mit Lieferung nach Hause oder Montage bei uns in Mosbach.</p>
     </div>
     <form id="catalog-filters" class="shop-filters tyre-finder-form" action="{{ url_for('shop_frontend.reifen') }}#sortiment" method="get" role="search" aria-label="Reifenfinder">
       <fieldset class="shop-season-filter">
@@ -20,13 +21,18 @@
       </fieldset>
       <fieldset><legend>Reifengröße</legend>
         <div class="tyre-finder-dimensions">
-          {% for name, label, example, minimum, maximum in [('width','Breite (mm)','205',100,455),('ratio','Querschnitt (%)','55',10,100),('diameter','Zoll','16',8,30)] %}
-          <label>{{ label }}<input type="number" name="{{ name }}" value="{{ request.args.get(name,'') }}" min="{{ minimum }}" max="{{ maximum }}" inputmode="numeric" placeholder="z. B. {{ example }}"></label>
+          {% for name, label, example, minimum, maximum in [('width','Breite (mm)','205',100,455),('ratio','Höhe (%)','55',10,100),('diameter','Felge (Zoll)','16',8,30)] %}
+          <label>{{ label }}<input type="number" name="{{ name }}" value="{{ request.args.get(name,'') }}" min="{{ minimum }}" max="{{ maximum }}" inputmode="numeric" placeholder="{{ example }}"></label>
           {% endfor %}
         </div>
         <details id="reifengroesse" class="tyre-size-help"><summary>Wo steht meine Reifengröße?</summary>
-          <p>Seitlich auf dem Reifen. Bei <strong>205/55 R16 91V</strong> wählen Sie 205 mm Breite, 55 % Querschnitt und 16 Zoll. 91V bezeichnet Tragfähigkeit und Geschwindigkeit. Die zulässige Ausführung steht in Ihren Fahrzeugunterlagen.</p>
-          <img src="{{ url_for('static', filename='shop_v2/reifen-groessen-640.webp') }}" width="640" height="427" loading="lazy" alt="Beispiel für die Größenangabe auf der Reifenflanke">
+          <p>Auf der Seite des Reifens steht zum Beispiel <strong>205/55 R16 91V</strong>. So übertragen Sie die drei Zahlen in die Suche.</p>
+          <dl class="size-key">
+            <div><dt>Breite</dt><dd>205 mm</dd></div>
+            <div><dt>Höhe</dt><dd>55 %</dd></div>
+            <div><dt>Felge</dt><dd>16 Zoll</dd></div>
+          </dl>
+          <p>Die Höhe ist in Prozent der Reifenbreite angegeben. 91V steht für Tragfähigkeit und Geschwindigkeit. Prüfen Sie die zulässige Größe in Ihren Fahrzeugunterlagen.</p>
         </details>
       </fieldset>
       <label class="tyre-finder-mounting"><input id="catalog-mounting" type="checkbox" name="montage" value="1"{% if request.args.get('montage') == '1' %} checked{% endif %}> Mit Montage in Mosbach</label>
@@ -46,8 +52,4 @@
       </details>
     </form>
   </div>
-  {% if feature_links.service_request %}<div class="tyre-finder-service">
-    <div><h2>Sie haben Ihre Räder schon?</h2><p>Räderwechsel mit Ihren eigenen Kompletträdern.</p></div>
-    <a href="/anfrage?anliegen=reifenservice&amp;shop_leistung=raederwechsel#terminbuchung">Termin auswählen ↗</a>
-  </div>{% endif %}
 </section>

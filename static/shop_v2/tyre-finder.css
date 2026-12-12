@@ -1,32 +1,32 @@
 .tyre-finder { margin-block: 26px 0; }
-.tyre-finder-main { display: grid; grid-template-columns: 1fr 1fr; overflow: clip; border: 1px solid var(--line); border-radius: 16px; background: #fffefa; }
+.tyre-finder-main { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); overflow: clip; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
 .tyre-finder-intro { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: end; min-width: 0; padding: clamp(26px, 4vw, 60px); color: white; background: #202523; }
 .tyre-finder-intro picture, .tyre-finder-intro picture::after, .tyre-finder-intro img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tyre-finder-intro picture { z-index: -1; }
-.tyre-finder-intro picture::after { content: ""; background: linear-gradient(0deg, #0d1411f5, #0d141160 75%); }
-.tyre-finder-intro img { object-fit: cover; object-position: 64% 40%; }
-.tyre-finder-intro h1 { margin: 0; max-width: 11ch; color: white; font: 400 clamp(46px, 5.3vw, 78px)/1 Georgia, serif; letter-spacing: -.045em; }
+.tyre-finder-intro picture::after { content: ""; background: linear-gradient(0deg, #120a07f5, transparent 75%); }
+.tyre-finder-intro img { object-fit: cover; object-position: 84% 26%; }
+.tyre-finder-intro h1 { margin: 0; color: white; font: 800 clamp(38px, 5vw, 70px)/1.08 var(--display); letter-spacing: -.055em; }
 .tyre-finder-intro p { margin: 14px 0 0; max-width: 32ch; font-size: 17px; color: #fff; }
-.shop-storefront #catalog-filters.tyre-finder-form { display: grid; align-content: center; grid-template-columns: minmax(0, 1fr); gap: 16px; border: 0; margin: 0; padding: clamp(24px, 3.6vw, 52px); }
+.shop-storefront #catalog-filters.tyre-finder-form { display: grid; align-content: center; grid-template-columns: minmax(0, 1fr); gap: 18px; border: 0; margin: 0; padding: clamp(18px, 3vw, 44px); background: white; }
 .tyre-finder-form fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
-.tyre-finder-form legend { margin-bottom: 7px; padding: 0; font-size: 15px; font-weight: 700; }
+.tyre-finder-form legend { margin-bottom: 9px; padding: 0; font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
 .tyre-finder-form .shop-season-options { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; }
-.tyre-finder-form .shop-season-options span { padding: 0 3px; border-radius: 7px; }
+.tyre-finder-form .shop-season-options span { padding: 0 3px; border-radius: 6px; border-color: #9da8b2; }
 .tyre-finder-dimensions, .tyre-advanced-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
 .tyre-finder-form .tyre-finder-dimensions label { font-size: 13px; gap: 4px; }
-.tyre-finder-form summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+.tyre-finder-form summary { cursor: pointer; color: var(--muted); font-size: 14px; font-weight: 600; padding-block: 8px; }
+.tyre-finder-form summary:hover { color: var(--accent-dark); }
 .tyre-finder-form details p { margin: 7px 0 0; font-size: 14px; }
-.tyre-size-help { margin-top: 10px; }
-.tyre-size-help img { display: block; width: min(100%, 370px); height: auto; margin-top: 8px; border-radius: 7px; }
+.tyre-size-help { margin-top: 4px; }
+.size-key { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 12px 0; gap: 8px; }
+.size-key div { display: flex; flex-direction: column-reverse; gap: 2px; padding: 10px; border-radius: 6px; background: #f1f4f6; }
+.size-key dt { font-size: 13px; color: var(--muted); }
+.size-key dd { margin: 0; font-size: clamp(15px,1.4vw,20px); font-weight: 800; }
 .tyre-advanced-fields { grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: 12px; }
 .shop-storefront .tyre-finder-form .tyre-finder-mounting { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 .shop-storefront .tyre-finder-form .tyre-finder-mounting input { min-height: 0; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .tyre-finder-form .shop-button { width: 100%; min-height: 48px; font-size: 15px; }
-.tyre-finder-service { display: flex; gap: 15px; justify-content: space-between; align-items: center; margin-top: 14px; padding: 16px 24px; background: #fffefa; border: 1px solid var(--line); border-radius: 12px; }
-.tyre-finder-service h2 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
-.tyre-finder-service p { margin: 3px 0 0; font-size: 14px; }
-.tyre-finder-service a { font-weight: bold; color: var(--accent); text-underline-offset: 3px; }
-.tyre-set-comparison { margin: 16px 0 28px; padding: clamp(15px, 2vw, 26px); border: 1px solid var(--line); border-radius: 12px; background: #f0eee7; }
+.tyre-set-comparison { margin: 16px 0 28px; padding: clamp(15px, 2vw, 26px); border: 1px solid var(--line); border-radius: 8px; background: #f5f7f9; }
 .tyre-set-comparison[hidden] { display: none; }
 .tyre-set-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 16px; }
 .tyre-set-heading h3 { margin: 0; font-size: clamp(21px, 2.4vw, 29px); letter-spacing: -.035em; }
@@ -34,7 +34,7 @@
 .tyre-set-mounting { display: flex; align-items: center; min-height: 44px; gap: 8px; font-weight: 600; cursor: pointer; }
 .tyre-set-mounting input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .tyre-set-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 12px; }
-.tyre-set-card { display: flex; flex-direction: column; align-items: stretch; min-width: 0; gap: 10px; padding: 17px; background: #fffefa; border: 1px solid var(--line); border-radius: 9px; }
+.tyre-set-card { display: flex; flex-direction: column; align-items: stretch; min-width: 0; gap: 10px; padding: 17px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
 .tyre-set-criteria { margin: 0; color: var(--accent); font-size: 13px; font-weight: 700; }
 .tyre-set-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .tyre-set-identity img { flex: none; width: 52px; height: 65px; object-fit: contain; background: #fff; border-radius: 5px; }
@@ -59,11 +59,16 @@
 .tyre-set-comparison > .shop-muted { margin: 12px 0 0; font-size: 13px; }
 @media (max-width: 740px) {
   .tyre-finder { margin-top: 12px; }
-  .tyre-finder-main { grid-template-columns: minmax(0,1fr); border-radius: 12px; }
-  .tyre-finder-intro { min-height: 124px; padding: 16px 19px; justify-content: center; }
+  .tyre-finder-main { grid-template-columns: minmax(0,1fr); }
+  .tyre-finder-intro picture::after { background: linear-gradient(90deg, #150e0bf2 3%, #130d0ac4 45%, transparent 92%); }
+  .tyre-finder-intro img { object-position: 98% 20%; }
+  .tyre-finder-intro { min-height: 152px; padding: 16px 19px; justify-content: center; }
   .tyre-finder-intro h1 { font-size: clamp(29px, 9vw, 46px); max-width: none; }
-  .tyre-finder-intro p { margin-top: 5px; font-size: 14px; line-height: 1.4; }
+  .tyre-finder-intro p { max-width: 22ch; margin-top: 5px; font-size: 14px; line-height: 1.4; }
   .shop-storefront #catalog-filters.tyre-finder-form { padding: 15px; gap: 13px; }
-  .tyre-finder-form .shop-season-options span { min-height: 41px; }
-  .tyre-finder-service { flex-wrap: wrap; gap: 7px; padding: 13px 16px; }
+  .tyre-finder-form .shop-season-options span { font-size: clamp(11px,3.2vw,14px); }
+  .tyre-finder-form .tyre-finder-dimensions label { font-size: clamp(12px,3.2vw,14px); }
+  .tyre-finder-form .tyre-finder-dimensions :is(select,input) { padding-inline: 8px; }
+  .size-key div { padding: 8px 4px; text-align: center; }
+  .tyre-finder-form .tyre-advanced-fields { grid-template-columns: minmax(0,1fr); }
 }
