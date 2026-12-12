@@ -13,6 +13,7 @@ BASE = 'http://localhost:5087'
 
 def render(form=None, completed=None, post=False):
     data = fixture()
+    data['auftragsarten'] = {'lackierung': {'label': 'Lackierung'}}
     data.update(form=form or {}, session={'partner_completed_drafts': completed or []},
                 request=SimpleNamespace(method='POST' if post else 'GET', path='/neu', args={}))
     data['transport_arten']['hol_und_bring'] = {'label': 'Hol- und Bringservice'}
@@ -62,6 +63,8 @@ def main():
         scenario = Scenario(page)
         page.goto(BASE + '/neu')
         expect(page.locator('#fahrzeug')).to_be_visible()
+        page.get_by_role('link', name='Fahrzeug direkt eingeben').click()
+        expect(page.locator('#fahrzeug')).to_be_focused()
         expect(page.locator('[data-document-options]')).to_have_attribute('open', '')
         expect(page.get_by_role('link', name='PDF herunterladen')).to_be_visible()
         expect(page.locator('#dateien')).to_be_visible()
@@ -92,8 +95,13 @@ def main():
         print('PASS step changes, Enter and reload preserve paint code, dates and transport')
 
         expect(page.get_by_role('link', name='Online ausfüllen (neuer Tab)')).to_have_attribute('target', '_blank')
-        file = {'name': 'synthetisch.txt', 'mimeType': 'text/plain', 'buffer': b'Synthetic'}
+        file = {'name': 'synthetisch_' + 'Fahrzeugnummer' * 8 + '.txt',
+                'mimeType': 'text/plain', 'buffer': b'Synthetic'}
         page.locator('#dateien').set_input_files(file)
+        for width in (320, 390, 768, 1060, 1280):
+            page.set_viewport_size({'width': width, 'height': 900})
+            expect(page.locator('[data-upload-status]')).to_contain_text(file['name'])
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
         page.locator('[data-upload-analyze]').click()
         expect(page.locator('[data-analysis-result]')).to_be_visible()
         expect(page.locator('#farbcode')).to_have_value('LB9A / Z5Z5')

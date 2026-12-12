@@ -187,7 +187,36 @@ a:hover .wi-arrow { transform:translateX(4px); color:var(--red) }
 .location-entrance { margin-top:18px; border-top:1px solid var(--line) }
 .location-entrance summary { font-weight:750; padding:12px 0; cursor:pointer }
 .location-entrance figure { max-width:420px }
-.contact-band,.site-footer { color:white; background:#1b1918 }
+.workshop-partners,.contact-band,.site-footer { color:white; background:#1b1918 }
+.workshop-partners .wrap { padding-block:46px 38px; border-bottom:1px solid #47403c }
+.partner-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px 24px }
+.partner-heading h2 { font-size:clamp(26px,2.4vw,36px) }
+.partner-heading .text-link { color:white; min-height:44px }
+.partner-heading .wi { color:#ff5146 }
+.partner-logos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:30px }
+.partner-logos ul { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); list-style:none; padding:0 }
+.partner-logos li { display:flex; align-items:center; justify-content:center; flex-direction:column; gap:6px; min-height:80px; padding:10px 12px; text-align:center }
+.partner-logos ul + ul,.partner-logos li + li { border-left:1px solid #423d39 }
+.partner-logos img { width:100%; max-width:142px; height:44px; object-fit:contain }
+.partner-logos span { font-size:12px; font-weight:700; line-height:1.35; text-wrap:balance; color:#f2ede9 }
+.partner-logos .partner-light { filter:brightness(0) invert(1) }
+.partner-logos img:has(+ span) { height:26px }
+.partner-logos ul + ul img { max-width:118px }
+@media (max-width:1200px) {
+  .partner-logos { grid-template-columns:100%; row-gap:18px }
+  .partner-logos ul + ul { border-left:0; border-top:1px solid #423d39; padding-top:18px }
+}
+@media (max-width:620px) {
+  .workshop-partners .wrap { padding-block:32px 26px }
+  .partner-heading .text-link { font-size:13px }
+  .partner-logos { margin-top:18px; row-gap:10px }
+  .partner-logos ul { grid-auto-flow:row; grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:10px }
+  .partner-logos li:nth-child(odd) { border-left:0 }
+  .partner-logos ul + ul { padding-top:10px }
+  .partner-logos li { min-height:65px; padding:8px 10px }
+  .partner-logos img { max-width:124px; height:36px }
+  .partner-logos span { font-size:11px }
+}
 .contact-inner { display:flex; flex-wrap:wrap; gap:24px; align-items:center; justify-content:space-between; padding-block:52px; border-bottom:1px solid #47403c }
 .opening-hours { margin-top:16px; font-size:15px }
 .actions { margin:0 }

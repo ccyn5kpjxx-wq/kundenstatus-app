@@ -28,6 +28,7 @@ def template_environment():
         autoescape=True,
         undefined=ChainableUndefined,
     )
+    env.filters["mos_slot"] = str
     env.globals.update(
         url_for=lambda endpoint, **values: "/" + endpoint + ("?" + "&".join(f"{key}={value}" for key, value in values.items()) if values else ""),
         csrf_field=lambda: '<input name="csrf_token" value="synthetic-token">',

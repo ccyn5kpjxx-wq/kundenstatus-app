@@ -800,7 +800,7 @@ class OfficeCockpitIntegration(unittest.TestCase):
         self.assertIn('Deine Freigabe', html)
         self.assertNotIn('Zur Cheffreigabe einreichen', html)
         self.assertNotIn('action="' + chief_path + '/einreichen"', html)
-        self.assertIn('data-review-button>Zahlung freigeben</button>', html)
+        self.assertRegex(html, r'<button\b[^>]*\sdata-review-button\b[^>]*>Zahlung freigeben</button>')
         form = self.rendered_form(chief, form_action=chief_path + '/freigeben')
         self.assertEqual((form['data']['typ'], form['data']['kategorie']), ('rechnung', 'rechnung'))
         # The office keeps its own submission form and cannot approve as chief.

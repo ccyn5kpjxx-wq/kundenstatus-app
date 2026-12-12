@@ -7,12 +7,12 @@
 {% block content %}
 {% set mahn_cockpit_badge = mahnungen_faellig_count() %}
 <div class="cockpit-compact">
-  <div class="cockpit-command">
-    <header class="cockpit-head" data-live-clock-root data-server-now="{{ current_datetime_iso }}">
-      <div>
-        <p class="cockpit-eyebrow" data-live-date>{{ current_date_label }}</p>
-        <h1>Heute in der Werkstatt</h1>
-      </div>
+  <header class="cockpit-head" data-live-clock-root data-server-now="{{ current_datetime_iso }}">
+    <div>
+      <p class="cockpit-eyebrow" data-live-date>{{ current_date_label }}</p>
+      <h1>Heute in der Werkstatt</h1>
+    </div>
+    <div class="cockpit-head-actions">
       <div class="cockpit-clock">
         <div class="cockpit-time" data-live-clock>{{ current_time_label }}</div>
         <details class="cockpit-weather" data-weather-widget data-weather-url="{{ url_for('wetter_mosbach') }}">
@@ -20,73 +20,10 @@
           <div class="rail-weather-hours" data-weather-hours aria-label="Wetter in den nächsten 3 Stunden">Wetterdaten werden geladen.</div>
         </details>
       </div>
-    </header>
-    <div class="cockpit-tools">
-      <div class="cockpit-search" data-cockpit-search data-search-url="{{ url_for('admin_cockpit_auftraege_suche') }}">
-        <label for="cockpit-auftrag-suche">Auftrag suchen</label>
-        <input id="cockpit-auftrag-suche" type="search" autocomplete="off" placeholder="Kennzeichen, Name oder Auftragsnummer" aria-controls="cockpit-suchergebnisse" aria-describedby="cockpit-suchhinweis">
-        <small id="cockpit-suchhinweis">Ab zwei Zeichen erscheinen passende Aufträge.</small>
-        <div id="cockpit-suchergebnisse" class="cockpit-search-results" data-search-results aria-live="polite" hidden></div>
-      </div>
-      <nav class="cockpit-shortcuts" aria-label="Schnellaktionen">
-        <a class="btn btn-brand" href="{{ url_for('neuer_auftrag') }}">Fahrzeug anlegen</a>
-        {% if session.get('admin') %}<a class="btn btn-soft" href="{{ url_for('betriebs_cockpit', mietsperre=1, _anchor='fahrzeug-sperren') }}">Mietwagen blockieren</a>{% endif %}
-        <a class="btn btn-soft" href="{{ url_for('dashboard') }}#auftraege">Auftragsübersicht</a>
-        <a class="btn btn-soft" href="{{ url_for('admin_versicherungsschaden') }}">Schaden aufnehmen</a>
-      </nav>
+      <a class="btn btn-brand" href="{{ url_for('neuer_auftrag') }}"><span aria-hidden="true">＋</span> Fahrzeug anlegen</a>
     </div>
-  </div>
-  {% if mahn_cockpit_badge or cockpit.get('offene_reklamationen') or cockpit.get('offene_verzoegerungen') or cockpit.get('ueberfaellig') %}
-  <section class="cockpit-warnings" aria-labelledby="cockpit-hinweise">
-    <h2 class="h5" id="cockpit-hinweise">Dringende Hinweise</h2>
-    <div class="cockpit-alerts">
-      {% if mahn_cockpit_badge %}
-        <a href="{{ url_for('admin_mahnungen') }}" class="cockpit-alert"><strong>{{ mahn_cockpit_badge }} {{ 'Mahnung' if mahn_cockpit_badge == 1 else 'Mahnungen' }} fällig</strong> · prüfen →</a>
-      {% endif %}
-      {% if cockpit.get('offene_reklamationen') %}
-        {% set anzahl = cockpit['offene_reklamationen']|length %}
-        <a href="{{ url_for('dashboard') }}#reklamationen" class="cockpit-alert"><strong>{{ anzahl }} offene {{ 'Reklamation' if anzahl == 1 else 'Reklamationen' }}</strong> →</a>
-      {% endif %}
-      {% for key, singular, plural in [
-        ('offene_verzoegerungen','Verzögerung prüfen','Verzögerungen prüfen'),
-        ('ueberfaellig','Fertigstellung überfällig','Fertigstellungen überfällig')
-      ] %}
-        {% set eintraege = cockpit.get(key, []) %}
-        {% if eintraege %}
-          <details class="cockpit-alert">
-            <summary><strong>{{ eintraege|length }} {{ singular if eintraege|length == 1 else plural }}</strong></summary>
-            {% for item in eintraege %}
-              <a class="d-block mt-2" href="{{ url_for('auftrag_detail', auftrag_id=item['auftrag_id'] if key == 'offene_verzoegerungen' else item['id']) }}">{{ item['kennzeichen'] or item['fahrzeug'] }} · Auftrag öffnen {% if item['auftragsart_label'] %}<span class="badge-soft" style="background:{{ item['auftragsart_bg'] }}; color:{{ item['auftragsart_farbe'] }};">{{ item['auftragsart_label'] }}</span>{% endif %}</a>
-            {% endfor %}
-          </details>
-        {% endif %}
-      {% endfor %}
-    </div>
-  </section>
-  {% endif %}
-  <section class="cockpit-schedule" aria-labelledby="cockpit-fahrzeuge-heute">
-    <h2 class="h5" id="cockpit-fahrzeuge-heute">Fahrzeuge heute</h2>
-    <div class="cockpit-day">
-      {% for key, label, sub in [('heute_bringen','Annahme','Anlieferung und Holservice'),('heute_starten','Arbeitsbeginn','Geplanter Reparaturstart'),('heute_fertig','Fertigstellung','Geplanter Abschluss'),('heute_abholen','Rückgabe','Abholung und Rückbringung')] %}
-        <details{% if cockpit[key] %} class="has-vehicles"{% endif %}>
-          <summary><span>{{ label }}<small>{{ sub }}</small></span><strong>{{ cockpit[key]|length }}</strong></summary>
-          <div class="cockpit-day-list">
-            {% for item in cockpit[key] %}
-              <a href="{{ url_for('auftrag_detail', auftrag_id=item['id']) }}">
-                <strong>{{ item['kennzeichen'] or item['fahrzeug'] or ('Auftrag ' ~ item['id']) }}</strong>
-                {% if item['auftragsart_label'] %}<span class="badge-soft" style="background:{{ item['auftragsart_bg'] }}; color:{{ item['auftragsart_farbe'] }};">{{ item['auftragsart_label'] }}</span>{% endif %}
-                {% if item['kennzeichen'] and item['fahrzeug'] %}<span class="cockpit-day-vehicle">{{ item['fahrzeug'] }}</span>{% endif %}
-                {% if key == 'heute_bringen' and item['annahme_uhrzeit'] %}{{ item['annahme_uhrzeit'] }} Uhr{% elif key == 'heute_abholen' and item['abhol_uhrzeit'] %}{{ item['abhol_uhrzeit'] }} Uhr{% endif %}
-              </a>
-            {% else %}
-              <span class="text-muted">Für heute ist kein Fahrzeug eingetragen.</span>
-            {% endfor %}
-          </div>
-        </details>
-      {% endfor %}
-    </div>
-  </section>
-  {% include "_cockpit_aktionen.html" %}
+  </header>
+  {% include "_cockpit_tagesplan.html" %}
   {% if mietwagen_anfragen %}
   <details class="cockpit-card" id="mietwagen-anfragen" open>
     <summary class="cockpit-section-summary">
@@ -170,6 +107,29 @@
 </div>
 {% endblock %}
 {% block extra_js %}
+<script>
+  (() => {
+    const plan = document.querySelector('[data-tagesplan]');
+    const filter = plan?.querySelector('[data-plan-filter]');
+    if (!filter) return;
+    const buttons = filter.querySelectorAll('button');
+    const rows = plan.querySelectorAll('[data-plan-art]');
+    const count = plan.querySelector('[data-plan-count]');
+    for (const button of buttons) {
+      button.addEventListener('click', () => {
+        for (const item of buttons) item.setAttribute('aria-pressed', String(item === button));
+        let visible = 0;
+        for (const row of rows) {
+          row.hidden = Boolean(button.value && button.value !== row.dataset.planArt);
+          if (!row.hidden) visible++;
+        }
+        count.textContent = button.value ? visible + ' von ' + rows.length + ' offen' : rows.length + ' offen';
+        plan.querySelector('[data-plan-list]').scrollTop = 0;
+      });
+    }
+    filter.hidden = false;
+  })();
+</script>
 <script>
   (() => {
     const root = document.querySelector('[data-live-clock-root]');

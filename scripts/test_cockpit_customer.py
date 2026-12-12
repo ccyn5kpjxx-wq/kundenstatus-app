@@ -87,7 +87,7 @@ def fixture(status=3):
         schadenaufnahme_max_dateien=20, schadenaufnahme_max_upload_mb=25,
         werkstatt_kontakt=dict(name="Gärtner Test", adresse="Teststraße 1", telefon="000", telefon_url="tel:000", whatsapp_url="#", oeffnungszeiten="Mo–Fr 08–17 Uhr"),
         kunden_status_qr_url="/qr", kunden_status_link=BASE + "/test",
-        request=SimpleNamespace(path="/test", args={}),
+        request=SimpleNamespace(path="/test", args={}), session={},
     )
 
 
@@ -262,11 +262,14 @@ def run():
         for width in (320, 390, 768, 1440):
             context, page, _ = fresh(dashboard, width=width)
             search = page.get_by_role("searchbox", name="Fahrzeug suchen")
-            new_vehicle = page.get_by_role("link", name="Fahrzeug anmelden", exact=True)
+            new_vehicle = page.get_by_role("link", name="Fahrzeug anlegen", exact=True)
             invoices = page.get_by_role("link", name="Rechnungen", exact=True)
             expect(page.get_by_text("Demoautohaus Standort West", exact=True)).to_be_visible()
             expect(new_vehicle).to_have_attribute("href", "/partner_neuer_auftrag?slug=standort-west")
             expect(invoices).to_have_attribute("href", "/kundenrechnungen.partner_index?slug=standort-west")
+            expect(invoices).to_contain_text("PDFs inkl. Archiv")
+            expect(page.locator("#fahrzeuge-tabelle")).to_contain_text("08:00 Uhr")
+            expect(page.locator("#fahrzeuge-tabelle")).to_contain_text("15:30 Uhr")
             for target in (search, new_vehicle, invoices):
                 box = target.bounding_box()
                 assert box and 0 <= box["x"] and box["x"] + box["width"] <= width + 1

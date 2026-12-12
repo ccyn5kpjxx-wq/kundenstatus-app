@@ -209,7 +209,10 @@
       text-decoration:none;
       line-height:1.2;
     }
-    .portal-primary-links a { min-height:46px; border-color:#8b9ba5; }
+    .portal-primary-links a { min-height:46px; border-color:#8b9ba5; gap:9px; }
+    .portal-primary-links svg { width:20px; height:20px; flex:none; }
+    .portal-primary-links small { display:block; font-size:.76rem; font-weight:500; margin-top:3px; }
+    .portal-primary-links .portal-rechnungen { background:#edf4f7; border-color:#adc2cb; text-align:left; }
     .portal-primary-links a:first-child {
       background:var(--portal-action);
       border-color:var(--portal-action);
@@ -220,7 +223,6 @@
       width:12px;
       height:12px;
       flex:none;
-      margin-right:8px;
       background:linear-gradient(currentColor,currentColor) center / 2px 100% no-repeat,
                  linear-gradient(currentColor,currentColor) center / 100% 2px no-repeat;
     }
@@ -768,6 +770,11 @@
         justify-content:flex-start;
       }
     }
+    @media (max-width: 820px) {
+      .portal-workbar { grid-template-columns:minmax(0,1fr); }
+      .portal-primary-links { padding-top:0; }
+      .portal-primary-links a { flex:1; padding-inline:8px; }
+    }
     @media (max-width: 575.98px) {
       .shell { padding:14px; }
       .panel { padding:20px 16px; }
@@ -863,9 +870,10 @@
       .metric { padding:12px; }
       .metric .small { font-size:.76rem; overflow-wrap:anywhere; }
       .portal-primary-links { display:flex; padding:0; }
-      .portal-primary-links a { flex:1 1 0; min-width:0; padding:8px 5px; }
-      .portal-primary-links a:first-child { flex-grow:1.35; }
-      .portal-primary-links a:first-child::before { display:none; }
+      .portal-primary-links a { flex:1 1 0; min-width:0; padding:10px 4px; font-size:.9rem; gap:5px; }
+      .portal-primary-links .portal-rechnungen { text-align:center; }
+      .portal-primary-links small { font-size:.7rem; }
+      .portal-primary-links svg { display:none; }
       .portal-jumps { gap:0 14px; }
       .portal-destinations { display:block; }
       .portal-more { border-top:1px solid var(--portal-line); }
@@ -888,6 +896,45 @@
       .portal-weather-hour:first-child { border-top:0; padding-top:0; }
       .portal-weather-hour-main { margin-top:0; }
       .portal-weather-hour-wind { margin-top:0; }
+    }
+    /* Die Neuigkeit bleibt unter der Navigation kompakt. */
+    body.partner-dashboard .customer-pickup-news {
+      grid-template-columns: minmax(120px, 18%) minmax(0, 1fr);
+      border-color: var(--portal-line);
+      gap: 20px;
+      padding: 14px 20px;
+      color: var(--portal-ink);
+    }
+    body.partner-dashboard .customer-pickup-news-image img { background: transparent; padding: 0; }
+    body.partner-dashboard .customer-pickup-news-copy {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) max-content;
+      gap: 3px 22px;
+      align-items: center;
+    }
+    body.partner-dashboard .customer-pickup-news-kicker { color: var(--portal-action); margin: 0; }
+    body.partner-dashboard .customer-pickup-news h2 { font-size: 1.08rem; margin: 0; color: inherit; }
+    body.partner-dashboard .customer-pickup-news-text { line-height: 1.45; color: var(--portal-muted); margin: 0; }
+    body.partner-dashboard .customer-pickup-news-actions {
+      grid-column: 2;
+      grid-row: 1 / 4;
+      flex-direction: column;
+      gap: 6px;
+    }
+    body.partner-dashboard .customer-pickup-news-call { background: var(--portal-action); border-color: var(--portal-action); }
+    @media (max-width: 1000px) {
+      body.partner-dashboard .customer-pickup-news-copy { display: block; }
+      body.partner-dashboard .customer-pickup-news-actions { margin-top: 10px; flex-direction: row; }
+      body.partner-dashboard .customer-pickup-news h2 { margin: 3px 0 6px; }
+    }
+    @media (max-width: 760px) {
+      body.partner-dashboard .customer-pickup-news { grid-template-columns: minmax(78px, 30%) 1fr; gap: 4px 12px; padding: 14px; }
+      body.partner-dashboard .customer-pickup-news-image { width: 100%; grid-row: 1 / 3; }
+      body.partner-dashboard .customer-pickup-news-copy { display: contents; }
+      body.partner-dashboard .customer-pickup-news h2 { font-size: 1rem; margin: 0; }
+      body.partner-dashboard .customer-pickup-news-text,
+      body.partner-dashboard .customer-pickup-news-actions { grid-column: 1 / -1; grid-row: auto; margin: 6px 0 0; }
+      body.partner-dashboard .customer-pickup-news-actions a { flex: 1 1 116px; padding: 7px; }
     }
   </style>
   <noscript><style>
@@ -934,8 +981,13 @@
           <div class="portal-search-results" data-portal-search-results hidden></div>
         </div>
         <nav class="portal-primary-links" aria-label="Schnellzugriff">
-          <a href="{{ url_for('partner_neuer_auftrag', slug=autohaus['slug']) }}">Fahrzeug anmelden</a>
-          {% if kunden_rechnungen_enabled %}<a href="{{ url_for('kundenrechnungen.partner_index', slug=autohaus['slug']) }}">Rechnungen</a>{% endif %}
+          <a href="{{ url_for('partner_neuer_auftrag', slug=autohaus['slug']) }}">Fahrzeug anlegen</a>
+          {% if kunden_rechnungen_enabled %}
+          <a class="portal-rechnungen" href="{{ url_for('kundenrechnungen.partner_index', slug=autohaus['slug']) }}" aria-describedby="portal-rechnungen-hinweis">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h6"/></svg>
+            <span>Rechnungen<small id="portal-rechnungen-hinweis" aria-hidden="true">PDFs inkl. Archiv</small></span>
+          </a>
+          {% endif %}
         </nav>
       </div>
       <div class="portal-destinations">
@@ -1074,14 +1126,14 @@
                 </label>
               </td>
               <td data-label="Fahrzeug">
-                <div class="fw-bold">{{ a['fahrzeug'] }}</div>
+                <a class="fw-bold link-dark" href="{{ url_for('partner_auftrag', slug=autohaus['slug'], auftrag_id=a['id']) }}">{{ a['fahrzeug'] }}</a>
                 {% if a['kennzeichen'] %}<div class="small text-muted">{{ a['kennzeichen'] }}</div>{% endif %}
                 {% if a['kunde_name'] %}<div class="small text-muted">{{ a['kunde_name'] }}</div>{% endif %}
               </td>
               <td data-label="Schadensbeschreibung">{{ a['analyse_text'] or a['beschreibung'] or '—' }}</td>
               <td data-label="Termine">
-                {% if a['annahme_datum'] %}<div class="chip">{{ a['partner_annahme_label'] }} {{ a['annahme_datum'] }}</div>{% endif %}
-                {% if a['abholtermin'] %}<div class="chip">{{ a['partner_abholung_label'] }} {{ a['abholtermin'] }}</div>{% endif %}
+                {% if a['annahme_datum'] %}<div class="chip">{{ a['partner_annahme_label'] }} {{ a['annahme_datum'] }}{% if a['annahme_uhrzeit'] %} · {{ a['annahme_uhrzeit'] }} Uhr{% endif %}</div>{% endif %}
+                {% if a['abholtermin'] %}<div class="chip">{{ a['partner_abholung_label'] }} {{ a['abholtermin'] }}{% if a['abhol_uhrzeit'] %} · {{ a['abhol_uhrzeit'] }} Uhr{% endif %}</div>{% endif %}
               </td>
               <td data-label="Status">
                 <span class="badge text-bg-{{ a['status_meta']['farbe'] }}">{{ a['status_meta']['icon'] }} {{ a['status_meta']['label'] }}</span>
@@ -1095,7 +1147,8 @@
       </div>
       </form>
       {% else %}
-        <div class="text-muted">Hier erscheinen Ihre angemeldeten Fahrzeuge.</div>
+        <p class="text-muted mb-2">Hier erscheinen Ihre Fahrzeuge und die dazugehörigen Aufträge.</p>
+        <a class="btn btn-outline-dark" href="{{ url_for('partner_neuer_auftrag', slug=autohaus['slug']) }}">Erstes Fahrzeug anlegen</a>
       {% endif %}
     </div>
 
@@ -1616,11 +1669,13 @@
       const statusText = tableRoot.querySelector('[data-metric-filter-text]');
       const resetLink = tableRoot.querySelector('[data-metric-filter-reset]');
       let activeTile = null;
+      const refreshSelection = () => tableRoot.querySelector('[data-bulk-form]')?.dispatchEvent(new Event('filterchange'));
 
       const clearFilter = () => {
         activeTile = null;
         tiles.forEach((tile) => tile.classList.remove('is-active-filter'));
         rows.forEach((row) => row.classList.remove('metric-filter-hidden'));
+        refreshSelection();
         if (status) {
           status.hidden = true;
         }
@@ -1636,12 +1691,10 @@
             sichtbar += 1;
           } else {
             const checkbox = row.querySelector('[data-select-item]');
-            if (checkbox && checkbox.checked) {
-              checkbox.checked = false;
-              checkbox.dispatchEvent(new Event('change'));
-            }
+            if (checkbox) checkbox.checked = false;
           }
         });
+        refreshSelection();
         activeTile = tile;
         tiles.forEach((item) => item.classList.toggle('is-active-filter', item === tile));
         if (status && statusText) {
@@ -1678,12 +1731,14 @@
       const rows = Array.from(form.querySelectorAll('[data-select-row]'));
       let submitter = null;
       const refresh = () => {
-        const selected = items.filter((item) => item.checked).length;
+        const visibleItems = items.filter((item) => !item.closest('tr.metric-filter-hidden'));
+        const selected = visibleItems.filter((item) => item.checked).length;
         counter.textContent = selected === 1 ? '1 Fahrzeug ausgewählt' : `${selected} Fahrzeuge ausgewählt`;
         bulkButtons.forEach(button => { button.disabled = selected === 0; });
         if (selectAll) {
-          selectAll.checked = selected > 0 && selected === items.length;
-          selectAll.indeterminate = selected > 0 && selected < items.length;
+          selectAll.disabled = visibleItems.length === 0;
+          selectAll.checked = selected > 0 && selected === visibleItems.length;
+          selectAll.indeterminate = selected > 0 && selected < visibleItems.length;
         }
         rows.forEach((row) => {
           const checkbox = row.querySelector('[data-select-item]');
@@ -1713,9 +1768,10 @@
         }
       });
       items.forEach((item) => item.addEventListener('change', refresh));
+      form.addEventListener('filterchange', refresh);
       rows.forEach((row) => {
         row.addEventListener('click', (event) => {
-          if (event.target.closest('a, button, input, label, form')) {
+          if (event.target.closest('a, button, input, label, select, textarea') || window.getSelection()?.toString()) {
             return;
           }
           const checkbox = row.querySelector('[data-select-item]');

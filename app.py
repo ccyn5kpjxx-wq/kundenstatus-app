@@ -40472,6 +40472,58 @@ def admin_lackier_statistik():
     return jsonify(build_lackier_statistik(alle_auftraege))
 
 
+def cockpit_tagesplan(auftraege, cockpit, heute):
+    """Zeige die Schritte des Tages nach Planzeit, ohne weitere Datenbankabfragen."""
+    # Es gibt keinen eigenen Annahmestatus. Ab Arbeitsbeginn ist das Auto da.
+    phasen = (
+        ("annahme", "Annahme", "annahme_datum_obj", "annahme_uhrzeit", 3),
+        ("start", "Arbeitsbeginn", "start_datum_obj", "start_uhrzeit", 3),
+        ("fertig", "Fertigstellung", "fertig_datum_obj", "fertig_uhrzeit", 4),
+        ("rueckgabe", "Rückgabe", "abholtermin_obj", "abhol_uhrzeit", 5),
+    )
+    fertig_ids = {a["id"] for a in cockpit["heute_fertig"]}
+    offen, erledigt = [], []
+    anzahl = {art: 0 for art, *_ in phasen}
+    for auftrag in auftraege:
+        if auftrag.get("archiviert"):
+            continue
+        for rang, (art, label, datum, uhrzeit, ab_status) in enumerate(phasen):
+            geplant = auftrag.get(datum) == heute
+            if not geplant and not (art == "fertig" and auftrag["id"] in fertig_ids):
+                continue
+            schritt = {
+                "auftrag": auftrag, "art": art, "label": label, "rang": rang,
+                # Die Planzeit eines anderen Tages ist keine Fertigmeldungszeit.
+                "zeit": parse_time_value(auftrag.get(uhrzeit)) if geplant else "",
+            }
+            if auftrag["status"] >= ab_status:
+                erledigt.append(schritt)
+            else:
+                offen.append(schritt)
+                anzahl[art] += 1
+
+    def sortierung(schritt):
+        return (schritt["zeit"] or "24:00", schritt["rang"], schritt["auftrag"]["id"])
+
+    offen.sort(key=sortierung)
+    erledigt.sort(key=sortierung)
+    fokus = offen[0] if offen else None
+    faellig = min(
+        (a for a in cockpit["ueberfaellig"] if not a.get("archiviert")),
+        key=lambda a: (a["fertig_datum_obj"], parse_time_value(a.get("fertig_uhrzeit")) or "24:00", a["id"]),
+        default=None,
+    )
+    if faellig:
+        fokus = {
+            "auftrag": faellig, "art": "fertig", "label": "Fertigstellung",
+            "ueberfaellig_seit": faellig["fertig_datum_obj"].strftime("%d.%m.%Y"),
+        }
+    return {
+        "offen": offen, "erledigt": erledigt, "fokus": fokus,
+        "filter": [(art, label, anzahl[art]) for art, label, *_ in phasen],
+    }
+
+
 def cockpit_aktionsuebersicht(auftraege):
     """Read-only next actions; no notifications, hidden completion flags or N+1 reads."""
     db = get_db()
@@ -40562,6 +40614,7 @@ def betriebs_cockpit(sperrformular=None, sperrfehler=None):
     return render_template(
         "cockpit.html",
         cockpit=cockpit_data,
+        tagesplan=cockpit_tagesplan(auftraege, cockpit_data, current_datetime.date()),
         aktionsuebersicht=cockpit_aktionsuebersicht(auftraege),
         reifentermine=list_reifentermine(),
         start_inbox=start_inbox_daten(

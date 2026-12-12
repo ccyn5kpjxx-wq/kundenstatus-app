@@ -68,6 +68,20 @@ class HomepageImagePerformanceTest(unittest.TestCase):
         self.assertEqual(len(cards), 8)
         self.assertTrue(all(image.get("loading") == "lazy" for image in cards))
 
+    def test_partner_logos_are_local_and_lazy(self):
+        html = self.client.get("/homepage").get_data(as_text=True)
+        section = html.split('id="partner"', 1)[1].split('</section>', 1)[0]
+        logos = Markup(section).images
+        self.assertEqual(len(logos), 8)
+        self.assertIn('Autohaus Ralph Müller OHG', section)
+        self.assertIn('Fixico', [img['alt'] for img in logos])
+        for logo in logos:
+            with self.subTest(partner=logo['alt']):
+                self.assertTrue(logo['alt'])
+                self.assertEqual(logo['loading'], 'lazy')
+                self.assertTrue(logo['src'].startswith('/static/partner_logos/'))
+                self.assertTrue(static_path(logo['src']).is_file())
+
     def test_hero_preload_selects_the_same_resource_as_the_image(self):
         markup = Markup(self.client.get("/homepage").get_data(as_text=True))
         priority_images = [image for image in markup.images if image.get("fetchpriority") == "high"]

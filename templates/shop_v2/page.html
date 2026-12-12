@@ -18,6 +18,7 @@
   {% if page_key == 'komplettraeder' %}<link rel="stylesheet" href="{{ url_for('static', filename='shop_v2/complete.css') }}">{% endif %}
   {% set storefront = page_key not in ['felgenstudio', 'order_status'] %}
   {% if storefront %}<link rel="stylesheet" href="{{ url_for('static', filename='shop_v2/storefront.css') }}">{% endif %}
+  {% if page_key == 'warenkorb' %}<link rel="stylesheet" href="{{ url_for('static', filename='shop_v2/cart.css') }}">{% endif %}
   {% if page_key == 'reifen' %}
   <link rel="stylesheet" href="{{ url_for('static', filename='shop_v2/tyre-finder.css', v='20261124-satzvergleich') }}">
   <script src="{{ url_for('static', filename='shop_v2/tyre-finder.js') }}" defer></script>
@@ -149,6 +150,7 @@
 </section>
 {% elif page_key == 'warenkorb' %}
 <section class="modern-wrap shop-section shop-cart-page" aria-labelledby="cart-step-title">
+  <div class="cart-heading">
   <nav id="cart-steps" aria-label="Bestellschritte">
     <ol>
       {% for label in ['Auswahl', 'Lieferdaten', 'Abschluss'] %}
@@ -161,15 +163,18 @@
     </ol>
   </nav>
   <h1 id="cart-step-title" tabindex="-1">Ihre Auswahl</h1>
+  </div>
 
   <div data-cart-panel="1" class="shop-cart-layout">
-    <aside class="shop-summary" aria-label="Preisübersicht">
+    <aside class="shop-summary" id="cart-overview" tabindex="-1" aria-label="Preisübersicht">
+      <h2 class="cart-overview-title">Preisübersicht</h2>
       <div id="cart-summary"></div>
       <p id="cart-workflow-note" class="shop-muted" role="status"></p>
       <section id="cart-separate" aria-label="Bestellbare Artikel" hidden></section>
       <button id="request-quote" class="shop-button" type="button" disabled>Weiter zu Rechnung und Lieferung</button>
     </aside>
     <div class="shop-cart-selection">
+      <a class="cart-overview-link" href="#cart-overview">Zur Preisübersicht <span aria-hidden="true">↓</span></a>
       <div id="cart-items"></div>
       <p id="cart-status" role="status"></p>
     </div>

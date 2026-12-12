@@ -26,6 +26,10 @@ def context():
         "tages_gruss": "Guten Tag", "current_date_label": "Donnerstag, 15.10.2026",
         "current_datetime_iso": "2026-10-15T12:00:00", "current_time_label": "12:00:00",
         "cockpit": {"heute_bringen": [vehicle], "heute_starten": [], "heute_fertig": [], "heute_abholen": [vehicle], "quelle_mix": []},
+        "tagesplan": {"offen": [
+            {"auftrag": vehicle, "art": "annahme", "label": "Annahme", "zeit": "08:30"},
+            {"auftrag": vehicle, "art": "rueckgabe", "label": "Rückgabe", "zeit": "16:15"},
+        ], "erledigt": [], "filter": [("annahme", "Annahme", 1), ("rueckgabe", "Rückgabe", 1)]},
         "aktionsuebersicht": {"total": 1, "waiting": 2, "groups": {"antworten": [{"name": "Testperson", "vehicle": "Testwagen", "detail": "Neue Nachricht", "title": "Antwort prüfen", "url": "/admin/auftrag/71"}]}},
         "start_inbox": {"fahrzeuge_count": 1, "anfragen_count": 2, "aufgaben_count": 3, "items": []},
         "mietwagen_heute": {"heute_start": [{"bezeichnung": "Ersatzwagen", "kennzeichen": "DEMO 10", "kunde_name": "Testkunde"}], "heute_rueckgabe": []},
@@ -53,6 +57,38 @@ class CompactCockpitTest(unittest.TestCase):
             self.assertIn(text, html)
         self.assertNotIn('class="cockpit-rail"', html)
         self.assertNotIn('class="page-card module-tile"', html)
+
+    def test_day_plan_has_separate_links_for_open_and_completed_steps(self):
+        data = context()
+        plan = data["tagesplan"]
+        plan["offen"][0]["auftrag"].update(transport_art="hol_und_bring", fahrzeug="A&B <Testwagen>")
+        plan["fokus"] = plan["offen"][0]
+        plan["erledigt"] = [{"auftrag": {"id": 74, "fahrzeug": "Fertiger Wagen"},
+                             "art": "fertig", "label": "Fertigstellung", "zeit": ""}]
+        html = self.render(data)
+        tags = Page(html).tags
+        links = [a for tag, a in tags if tag == "a" and "data-plan-art" in a]
+        self.assertEqual([a["data-plan-art"] for a in links], ["annahme", "rueckgabe"])
+        self.assertIn("Annahme · Holservice", html)
+        self.assertIn("Rückgabe · Rückbringung", html)
+        self.assertIn("A&amp;B &lt;Testwagen&gt;", html)
+        self.assertIn('href="/auftrag_detail?auftrag_id=71"', html)
+        self.assertIn("Als Nächstes", html)
+        self.assertIn('data-plan-count role="status">2 offen', html)
+        self.assertNotIn("Fertiger Wagen", html.split('class="plan-erledigt"')[0])
+        self.assertIn("Fertiger Wagen", html)
+
+    def test_day_plan_no_today_slots_still_shows_overdue_order(self):
+        data = context()
+        late = {"id": 78, "fahrzeug": "Testauto", "kennzeichen": "DEMO 78"}
+        data["tagesplan"] = {"offen": [], "erledigt": [], "fokus": {
+            "auftrag": late, "ueberfaellig_seit": "13.10.2026"}}
+        data["cockpit"]["ueberfaellig"] = [late]
+        html = self.render(data)
+        self.assertIn("keine offenen Fahrzeugtermine", html)
+        self.assertIn("Fertigstellung überfällig seit 13.10.2026", html)
+        self.assertIn('class="plan-fokus" href="/auftrag_detail?auftrag_id=78"', html)
+        self.assertNotIn('role="group" aria-label="Offene Termine filtern"', html)
 
     def test_warning_links_remain_outside_collapsed_sections(self):
         self.env.globals["mahnungen_faellig_count"] = lambda: 2

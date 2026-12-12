@@ -6,20 +6,27 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ autohaus['portal_label'] }} — Neues Fahrzeug</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <style>
+    @font-face {
+      font-family: Manrope;
+      src: url("{{ url_for('static', filename='mos-portal/manrope-latin.woff2') }}") format("woff2");
+      font-weight: 200 800;
+      font-display: swap;
+    }
     :root {
-      --ink: #17232e;
-      --muted: #66717a;
-      --paper: #fffdf9;
-      --canvas: #f4f1ea;
-      --soft: #faf6ef;
-      --line: #e2d6c5;
-      --line-strong: #c9b79f;
-      --accent: #b74432;
+      --ink: #172a35;
+      --muted: #516472;
+      --paper: #fff;
+      --canvas: #eff3f5;
+      --soft: #f5f8fa;
+      --line: #d7e0e5;
+      --line-strong: #adbec9;
+      --accent: #bb3929;
+      --focus: #006a83;
+      --gutter: clamp(18px, 2.45vw, 34px);
+      --bs-secondary-color: var(--muted);
+      --bs-body-color: var(--ink);
     }
     * { box-sizing: border-box; }
     body {
@@ -27,230 +34,366 @@
       margin: 0;
       color: var(--ink);
       background: var(--canvas);
-      font-family: "DM Sans", sans-serif;
+      font-family: Manrope, "Segoe UI", system-ui, sans-serif;
+      font-weight: 500;
+      -webkit-font-smoothing: antialiased;
     }
-    h1, h2, h3, h4, h5 { font-family: "Space Grotesk", sans-serif; }
+    h1, h2, h3, h4, h5, strong { font-weight: 800; }
+    h1, h2, h3 { letter-spacing: -.035em; text-wrap: balance; }
     .skip-link {
       position: fixed;
       z-index: 1200;
       top: 10px;
       left: 10px;
       padding: 10px 14px;
-      border-radius: 10px;
+      border-radius: 8px;
       color: #fff;
       background: var(--ink);
       transform: translateY(-160%);
     }
     .skip-link:focus { transform: translateY(0); }
-    :focus-visible {
-      outline: 3px solid rgba(183, 68, 50, .42);
+    :focus-visible, .btn:focus-visible {
+      outline: 3px solid var(--focus);
       outline-offset: 3px;
     }
-    .shell {
-      width: min(1120px, calc(100% - 32px));
+    .shell, .vehicle-bar {
+      width: min(1192px, calc(100% - 48px));
       margin: 0 auto;
-      padding: 32px 0 48px;
     }
-    .panel {
-      padding: clamp(20px, 4vw, 42px);
-      overflow: visible;
-      border: 1px solid rgba(226, 214, 197, .82);
-      border-radius: 25px;
-      background: var(--paper);
-      box-shadow: 0 16px 40px rgba(64, 47, 25, .12);
-    }
-    .partner-form-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 24px;
-      margin-bottom: 22px;
-    }
-    .partner-form-header-copy { max-width: 760px; }
-    .eyebrow {
-      display: inline-flex;
-      margin-bottom: 10px;
-      padding: 7px 11px;
-      border-radius: 999px;
-      color: #7b372c;
-      background: #f7e4df;
-      font-size: .78rem;
-      font-weight: 700;
-      letter-spacing: .04em;
-      text-transform: uppercase;
-    }
-    .partner-form-header h1 {
-      margin: 0 0 8px;
-      font-size: clamp(1.8rem, 4vw, 2.65rem);
-      line-height: 1.08;
-    }
-    .partner-form-header p { margin: 0; color: var(--muted); }
-    .template-card {
+    .vehicle-bar {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 18px;
-      margin-bottom: 26px;
-      padding: 16px 18px;
-      border: 1px solid var(--line);
-      border-radius: 17px;
-      background: var(--soft);
+      gap: 20px;
+      min-height: 74px;
+      padding-block: 10px;
     }
-    .template-card p { margin: 3px 0 0; color: var(--muted); font-size: .9rem; }
-    .template-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-    .form-control,
-    .form-select,
-    .btn {
-      min-height: 48px;
-      font-size: 16px;
-    }
-    textarea.form-control { min-height: 118px; }
-    .vehicle-progress {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    .vehicle-bar img { width: 130px; max-width: 30%; height: auto; margin-right: auto; }
+    .vehicle-bar .live-clock-widget {
+      position: static;
+      display: flex;
+      align-items: baseline;
       gap: 10px;
-      margin: 0 0 28px;
+      min-width: 0;
+      background: transparent;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      z-index: auto;
+    }
+    .vehicle-bar .live-clock-widget-label { position: absolute; clip-path: inset(50%); }
+    .vehicle-bar .live-clock-widget-time, .vehicle-bar .live-clock-widget-date {
+      font: 600 .84rem/1.35 Manrope, "Segoe UI", sans-serif;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      margin: 0;
+    }
+    .vehicle-bar .live-clock-widget-time { color: var(--ink); font-weight: 800; }
+    .vehicle-bar .btn { background: white; }
+    .vehicle-bar .btn::before, [data-step-back]::before, [data-step-next]::after {
+      content: "";
+      width: 9px;
+      height: 9px;
+      border: solid currentColor;
+      border-width: 0 0 2px 2px;
+      transform: rotate(45deg);
+    }
+    [data-step-next]::after { transform: rotate(225deg); }
+    .shell { padding-bottom: 36px; }
+    .panel {
+      background: var(--paper);
+      border-radius: 16px;
+      box-shadow: 0 6px 26px rgb(22 46 62 / 6%), 0 0 0 1px rgb(22 46 62 / 7%);
+    }
+    .partner-form-header {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      background: linear-gradient(110deg, #162833 30%, #213b49 89%, #19303d);
+      color: #fff;
+      border-radius: 16px 16px 0 0;
+      padding: 24px var(--gutter) 26px;
+    }
+    .partner-form-header-copy { max-width: 67%; overflow-wrap: anywhere; }
+    .vehicle-profile {
+      position: absolute;
+      width: 36%;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: -1;
+    }
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+      color: #f5f8fa;
+      font-size: .7rem;
+      font-weight: 800;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    .eyebrow::before {
+      content: "";
+      width: 22px;
+      height: 12px;
+      margin-left: 3px;
+      transform: skew(-25deg);
+      background: repeating-linear-gradient(90deg, #ff644b 0 5px, transparent 5px 8px);
+    }
+    .partner-form-header h1 {
+      margin: 0 0 7px;
+      font-size: clamp(1.5rem, 2.55vw, 2.18rem);
+      line-height: 1.17;
+    }
+    .partner-form-header p { margin: 0; color: #d6e2e8; font-size: .92rem; }
+    #fahrzeug { scroll-margin-top: 12rem; }
+
+    /* Fortschritt und Speicherhinweis bleiben auch bei längeren Meldungen getrennt. */
+    .vehicle-wizard {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      align-items: center;
+    }
+    .vehicle-wizard > * { min-width: 0; }
+    .vehicle-wizard [hidden] { display: none !important; }
+    [data-draft-status] {
+      grid-column: 2;
+      grid-row: 1;
+      padding: 0 var(--gutter) 0 20px;
+      border-left: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .8rem;
+      margin: 10px 0;
+      overflow-wrap: anywhere;
+    }
+    [data-draft-status]:empty { margin: 0; border: 0; }
+    .vehicle-progress {
+      grid-area: 1 / 1;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px var(--gutter);
+      scroll-margin-top: 8px;
+    }
+    .vehicle-progress::before {
+      content: "";
+      order: 1;
+      height: 1px;
+      background: var(--line-strong);
+      flex: 1 1 1rem;
     }
     .vehicle-progress-button {
-      min-height: 64px;
       display: flex;
       align-items: center;
       gap: 11px;
-      padding: 10px 13px;
-      border: 1px solid #ded1bf;
-      border-radius: 15px;
-      color: #5f6b74;
-      background: var(--soft);
+      min-height: 48px;
+      padding: 3px 0;
+      border: 0;
+      border-radius: 4px;
+      color: var(--muted);
+      background: transparent;
       text-align: left;
-      transition: border-color .18s ease, background .18s ease, color .18s ease;
     }
-    .vehicle-progress-button:hover { border-color: #bcae9a; }
-    .vehicle-progress-button.is-active {
+    .vehicle-progress-button:last-child { order: 2; }
+    .vehicle-progress-button.is-active { color: var(--ink); }
+    .vehicle-progress-number {
+      width: 36px;
+      height: 36px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line-strong);
+      border-radius: 50%;
+      font-weight: 800;
+    }
+    .vehicle-progress-button.is-active .vehicle-progress-number {
+      color: #fff;
+      border-color: var(--accent);
+      background: var(--accent);
+      box-shadow: 0 0 0 4px #fbecea;
+    }
+    .vehicle-progress-button:hover .vehicle-progress-number { border-color: var(--accent); }
+    .vehicle-progress-copy strong { display: block; font-size: .94rem; line-height: 1.25; }
+    .vehicle-progress-copy span { display: block; margin-top: 2px; color: var(--muted); font-size: .78rem; }
+    .vehicle-wizard.is-enhanced .vehicle-step { display: none; }
+    .vehicle-wizard.is-enhanced .vehicle-step.is-active { display: block; }
+    .vehicle-step, .sticky-form-actions { grid-column: 1 / -1; }
+    .vehicle-step {
+      padding: 22px var(--gutter) 26px;
+      border-top: 1px solid var(--line);
+      scroll-margin-top: 18px;
+    }
+    .vehicle-step-title { margin-bottom: 20px; }
+    #partner-step-1 .vehicle-step-title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px 20px;
+      justify-content: space-between;
+    }
+    .vehicle-step-title h2 { margin: 0; font-size: 1.38rem; }
+    .vehicle-step-title p, .vehicle-fields h3 + p { margin: 0; color: var(--muted); font-size: .875rem; }
+    .vehicle-step-title a { color: var(--accent); text-underline-offset: .2em; }
+    .vehicle-step-title a:hover { color: #86271c; }
+    #partner-step-2 .vehicle-step-title p { margin-top: 6px; }
+    .vehicle-entry-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 38fr) minmax(0, 62fr);
+      gap: var(--gutter);
+    }
+    .vehicle-entry-grid > * { min-width: 0; }
+    .vehicle-fields h3 { font-size: 1.08rem; font-weight: 800; margin-top: 2px; }
+    .vehicle-fields { --bs-gutter-y: 1rem; --bs-gutter-x: 1rem; }
+    .vehicle-fields .field-error-slot { margin-top: 0; }
+    .form-label { margin-bottom: 6px; font-size: .89rem; font-weight: 750; }
+    .form-label .text-muted, summary .text-muted { font-weight: 500; font-size: .82rem; }
+    .form-control, .form-select {
+      min-height: 46px;
+      min-width: 0;
+      font-size: 16px;
+      font-weight: 500;
+      border-color: var(--line-strong);
+      border-radius: 8px;
+      padding-block: 9px;
+    }
+    .form-control::placeholder { color: #6a7c87; }
+    .form-control:focus, .form-select:focus {
+      border-color: var(--focus);
+      box-shadow: 0 0 0 3px rgb(0 106 131 / 13%);
+    }
+    textarea.form-control { min-height: 118px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-weight: 750;
+      font-size: .89rem;
+      line-height: 1.35;
+      gap: 9px;
+    }
+    .btn-outline-dark {
+      --bs-btn-color: var(--ink);
+      --bs-btn-border-color: var(--line-strong);
+      --bs-btn-hover-color: var(--ink);
+      --bs-btn-hover-bg: #edf3f6;
+      --bs-btn-hover-border-color: var(--muted);
+      --bs-btn-disabled-border-color: var(--line-strong);
+    }
+    .btn-primary {
+      --bs-btn-bg: var(--accent);
+      --bs-btn-border-color: var(--accent);
+      --bs-btn-hover-bg: #9d2c20;
+      --bs-btn-hover-border-color: #9d2c20;
+      --bs-btn-active-bg: #832418;
+      --bs-btn-active-border-color: #832418;
+    }
+    .btn-link { color: var(--muted); text-underline-offset: .18em; }
+    .btn-link:hover { color: var(--accent); }
+    .vehicle-advanced {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--soft);
+      overflow-wrap: anywhere;
+    }
+    .vehicle-advanced summary {
+      position: relative;
+      padding: 14px 40px 14px 16px;
+      cursor: pointer;
+      font-size: .92rem;
+      color: var(--ink);
+      font-weight: 800;
+      list-style: none;
+    }
+    .vehicle-advanced summary::-webkit-details-marker { display: none; }
+    .vehicle-advanced summary::after {
+      content: "";
+      position: absolute;
+      right: 18px;
+      top: calc(50% - 6px);
+      width: 9px;
+      height: 9px;
+      border: solid var(--muted);
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+    .vehicle-advanced[open] > summary::after { transform: translateY(3px) rotate(225deg); }
+    .vehicle-advanced summary:hover { color: var(--accent); }
+    .vehicle-advanced-body { padding: 0 16px 16px; }
+    .template-card { padding: 14px 0 18px; border-top: 1px solid var(--line); font-size: .89rem; }
+    .template-card p, .vehicle-upload-status, .vehicle-upload-card .form-text, .transport-note {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: .81rem;
+      line-height: 1.48;
+    }
+    .template-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .template-actions .btn { flex: 1 1 auto; font-size: .81rem; padding: 8px 10px; }
+    .template-actions .btn-primary, [data-upload-analyze]:enabled {
       color: #fff;
       border-color: var(--ink);
       background: var(--ink);
     }
-    .vehicle-progress-number {
-      width: 34px;
-      height: 34px;
-      flex: 0 0 auto;
-      display: grid;
-      place-items: center;
-      border: 1px solid currentColor;
-      border-radius: 999px;
-      font-weight: 700;
+    .template-actions .btn-primary:hover, [data-upload-analyze]:enabled:hover { background: #294957; }
+    .template-actions .btn-outline-dark { background: white; }
+    .template-actions .btn-outline-dark:hover { background: #edf3f6; }
+    .vehicle-upload-card { padding-top: 16px; border-top: 1px solid var(--line); }
+    .vehicle-upload-card .form-label { margin-bottom: 10px; }
+    .vehicle-upload-card input[type=file] {
+      padding: 10px;
+      font-size: .86rem;
+      border: 1px dashed #829aa8;
+      background: white;
     }
-    .vehicle-progress-copy strong { display: block; line-height: 1.1; }
-    .vehicle-progress-copy span {
-      display: block;
-      margin-top: 3px;
-      font-size: .78rem;
-      opacity: .78;
+    .vehicle-upload-card input::file-selector-button {
+      margin: 0 10px 0 0;
+      padding: 8px 10px;
+      border: none;
+      border-radius: 5px;
+      background: #e5eef3;
+      color: var(--ink);
+      font-weight: 750;
     }
-    .vehicle-wizard.is-enhanced .vehicle-step { display: none; }
-    .vehicle-wizard.is-enhanced .vehicle-step.is-active { display: block; }
-    .vehicle-step {
-      scroll-margin-top: 18px;
-      margin-bottom: 20px;
-      padding: clamp(18px, 3vw, 28px);
-      border: 1px solid var(--line);
-      border-radius: 19px;
-      background: var(--paper);
-    }
-    .vehicle-step-title {
-      margin-bottom: 22px;
-      padding-bottom: 17px;
-      border-bottom: 1px solid #eadfce;
-    }
-    .vehicle-step-title h2 {
-      margin: 0 0 5px;
-      font-size: clamp(1.35rem, 3vw, 1.75rem);
-    }
-    .vehicle-step-title p { margin: 0; color: var(--muted); }
-    .vehicle-upload-card {
-      height: 100%;
-      padding: 18px;
-      border: 1px dashed var(--line-strong);
-      border-radius: 15px;
-      background: var(--soft);
-    }
-    .vehicle-upload-card .form-control { background: #fff; }
-    .vehicle-upload-status {
-      min-height: 1.3em;
-      margin-top: 8px;
-      color: #5c6871;
-      font-size: .84rem;
-    }
+    .vehicle-upload-card input:disabled { background: #f0f3f5; }
+    .vehicle-upload-card .form-text { margin-top: 10px; }
+    .vehicle-upload-status { margin-bottom: 4px; font-weight: 650; }
     .vehicle-error {
       display: none;
       margin-top: 8px;
       color: #a23528;
       font-size: .86rem;
       font-weight: 700;
+      overflow-wrap: anywhere;
     }
     .vehicle-error.is-visible { display: block; }
     .vehicle-analysis-result {
       margin-top: 14px;
-      padding: 13px 14px;
+      padding: 12px;
       border: 1px solid #b9cfbf;
-      border-radius: 13px;
+      border-radius: 8px;
       color: #244c31;
       background: #edf7ef;
       font-size: .9rem;
     }
     .vehicle-analysis-result strong { display: block; margin-bottom: 3px; }
-    .vehicle-advanced {
-      border: 1px solid var(--line);
-      border-radius: 15px;
-      background: var(--soft);
-    }
-    .vehicle-advanced summary {
-      padding: 15px 17px;
-      cursor: pointer;
-      color: #31404c;
-      font-weight: 700;
-    }
-    .vehicle-advanced-body { padding: 2px 17px 17px; }
-    .transport-note {
-      margin-top: 6px;
-      color: var(--muted);
-      font-size: .86rem;
-    }
     .sticky-form-actions {
-      position: relative;
-      z-index: 25;
-      bottom: 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-top: 22px;
-      padding: 12px;
-      border: 1px solid rgba(221, 209, 192, .95);
-      border-radius: 17px;
-      background: rgba(255, 253, 249, .96);
-      box-shadow: 0 14px 34px rgba(64, 47, 25, .16);
-      backdrop-filter: blur(14px);
+      padding: 16px var(--gutter);
+      border-top: 1px solid var(--line);
     }
-    .vehicle-action-group {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      flex-wrap: wrap;
-    }
-    .vehicle-step-status {
-      color: var(--muted);
-      font-size: .88rem;
-      font-weight: 700;
-    }
-    .btn-primary {
-      border-color: var(--ink);
-      background: var(--ink);
-    }
-    .btn-primary:hover,
-    .btn-primary:focus {
-      border-color: #263746;
-      background: #263746;
+    .vehicle-action-group { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    .vehicle-step-status { color: var(--muted); font-size: .85rem; font-weight: 700; }
+    [data-step-next], [data-save-vehicle] { min-height: 48px; padding-inline: 22px; }
+    #partner-step-2 .form-text, #partner-step-2 .text-muted { color: var(--muted); }
+    @media (min-width: 768px) {
+      #partner-step-2 .row.g-3 > .vehicle-date { width: 50%; }
     }
     .loading-overlay {
       position: fixed;
@@ -267,7 +410,7 @@
     .loading-card {
       width: min(500px, 100%);
       padding: 28px;
-      border-radius: 28px;
+      border-radius: 16px;
       background: var(--paper);
       box-shadow: 0 22px 60px rgba(24, 20, 14, .24);
       text-align: center;
@@ -276,8 +419,8 @@
       width: 54px;
       height: 54px;
       margin: 0 auto 18px;
-      border: 5px solid #e4d6c3;
-      border-top-color: #1f3557;
+      border: 5px solid var(--line);
+      border-top-color: var(--ink);
       border-radius: 50%;
       animation: spin 1s linear infinite;
     }
@@ -288,13 +431,13 @@
       margin: 18px 0 22px;
       overflow: hidden;
       border-radius: 999px;
-      background: #eee2cf;
+      background: var(--line);
     }
     .loading-progress-bar {
       width: 42%;
       height: 100%;
       border-radius: 999px;
-      background: linear-gradient(90deg, #1f3557, #3f6a8f);
+      background: linear-gradient(90deg, var(--ink), #3f6a8f);
       animation: loadingPulse 1.8s ease-in-out infinite;
       transform-origin: left center;
     }
@@ -303,78 +446,95 @@
       50% { transform: translateX(105%) scaleX(1.08); opacity: 1; }
       100% { transform: translateX(230%) scaleX(.72); opacity: .72; }
     }
-    .loading-status { margin-bottom: 18px; color: #6b6257; font-size: .95rem; }
+    .loading-status { margin-bottom: 18px; color: var(--muted); font-size: .95rem; }
     .loading-news {
       padding: 16px 18px;
-      border: 1px solid #e4d6c3;
+      border: 1px solid var(--line);
       border-radius: 18px;
-      background: #f8f2e8;
+      background: var(--soft);
       text-align: left;
     }
     .loading-news-kicker {
       margin-bottom: 8px;
-      color: #8a6e46;
+      color: var(--accent);
       font-size: .78rem;
       letter-spacing: .08em;
       text-transform: uppercase;
     }
     .loading-news-title {
       margin-bottom: 6px;
-      color: #1f3557;
-      font-family: "Space Grotesk", sans-serif;
+      color: var(--ink);
+      font-family: Manrope, sans-serif;
       font-size: 1rem;
     }
-    .loading-news-text { min-height: 3.2em; color: #51463b; line-height: 1.45; }
-    @media (min-width: 1050px) {
-      .partner-form-header { padding-right: 120px; }
+    .loading-news-text { min-height: 3.2em; color: var(--ink); line-height: 1.45; }
+    @media (max-width: 1059.98px) {
+      .vehicle-entry-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+      [data-document-options] .vehicle-advanced-body { display: grid; grid-template-columns: 2fr 3fr; gap: 22px; }
+      .template-card { padding-bottom: 0; }
+      .template-card, .vehicle-upload-card { min-width: 0; }
+      .vehicle-wizard { grid-template-columns: minmax(0, 1fr); }
+      [data-draft-status] { grid-row: 2; grid-column: 1; padding: 0 var(--gutter); border: 0; margin: 0 0 12px; }
+      [data-draft-status]:empty { margin: 0; }
+      .vehicle-progress { max-width: 640px; }
     }
     @media (max-width: 767.98px) {
-      .shell { width: min(100% - 20px, 1120px); padding: 12px 0 28px; }
-      .panel { padding: 18px 14px; border-radius: 19px; }
-      .partner-form-header { display: block; }
-      .partner-form-header .btn { width: 100%; margin-top: 16px; }
-      .template-card { align-items: stretch; flex-direction: column; }
-      .template-actions,
-      .template-actions .btn { width: 100%; }
-      .vehicle-progress { grid-template-columns: 1fr; gap: 7px; margin-bottom: 22px; }
-      .vehicle-progress-button { min-height: 50px; }
+      :root { --gutter: 18px; }
+      .shell, .vehicle-bar { width: calc(100% - 24px); }
+      .vehicle-bar { gap: 10px; min-height: 62px; padding-block: 8px; }
+      .vehicle-bar img { width: 100px; }
+      .vehicle-bar .live-clock-widget { flex-direction: column; align-items: flex-end; gap: 1px; }
+      .vehicle-bar .live-clock-widget-date, .vehicle-bar .live-clock-widget-time { font-size: .74rem; }
+      .vehicle-bar .btn { font-size: .8rem; padding: 8px 10px; }
+      .partner-form-header { padding-block: 18px 20px; }
+      .partner-form-header p { font-size: .85rem; }
+      .partner-form-header-copy { max-width: none; }
+      .vehicle-profile { width: 46%; opacity: .15; }
+      .vehicle-progress { padding-block: 9px; max-width: none; gap: 8px; }
+      .vehicle-progress-button { gap: 8px; }
+      .vehicle-progress-number { width: 30px; height: 30px; font-size: .85rem; }
+      .vehicle-progress-copy strong { font-size: .86rem; }
       .vehicle-progress-copy span { display: none; }
-      .vehicle-step { padding: 18px 14px; border-radius: 16px; }
-      .sticky-form-actions {
-        align-items: stretch;
-        flex-flow: row wrap;
-        bottom: 8px;
-      }
-      .vehicle-action-group { width: auto; flex: 1 1 0; }
-      .vehicle-action-group .btn { flex: 1 1 120px; }
+      .vehicle-step { padding-block: 18px; }
+      .vehicle-step-title { margin-bottom: 14px; }
+      .vehicle-step-title h2 { font-size: 1.22rem; }
+      [data-document-options] .vehicle-advanced-body { display: block; }
+      .vehicle-advanced-body { padding: 0 13px 14px; }
+      .vehicle-advanced summary { padding-left: 13px; }
+      .template-card { padding-bottom: 16px; }
+      .sticky-form-actions { flex-wrap: wrap; gap: 10px; }
+      .vehicle-action-group { flex: 1 1 0; }
+      .vehicle-action-group .btn { flex: 1 1 120px; padding: 10px 8px; min-height: 48px; }
       .vehicle-step-status { order: -1; width: 100%; text-align: center; }
       .loading-overlay { align-items: flex-start; overflow-y: auto; }
-      .loading-card { margin-top: 22px; padding: 22px 18px; border-radius: 20px; }
+      .loading-card { margin-top: 22px; padding: 22px 18px; border-radius: 16px; }
     }
-    @media (max-width: 575.98px) {
-      body .live-clock-widget {
-        position: static;
-        left: auto;
-        right: auto;
-        width: calc(100% - 20px);
-        min-width: 0;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        margin: 10px auto 0;
-        padding: 9px 12px;
-        text-align: left;
-      }
-      body .live-clock-widget-label { display: none; }
-      body .live-clock-widget-time { margin: 0; font-size: 1.15rem; }
-      body .live-clock-widget-date { margin: 0; font-size: .78rem; text-align: right; }
+    @media (max-width: 499.98px) {
+      .vehicle-bar { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+      .vehicle-bar img { max-width: 95%; }
+      .vehicle-bar .live-clock-widget { grid-area: 2 / 1 / 3 / -1; flex-direction: row; justify-content: space-between; }
+      .vehicle-bar .btn { grid-area: 1 / 2; }
+      .vehicle-profile { width: 61%; top: 28%; right: -5%; opacity: .16; }
+      .sticky-form-actions { display: grid; grid-template-columns: 1fr; }
+      .vehicle-action-group .btn { flex-basis: auto; }
+    }
+    @media (max-width: 399.98px) {
+      :root { --gutter: 14px; }
+      .vehicle-progress { gap: 6px; }
+      .vehicle-progress-copy strong { font-size: .8rem; }
+      #partner-step-2 .vehicle-date .row > * { width: 100%; }
+      .vehicle-progress-button { gap: 5px; }
+      .vehicle-progress-number { width: 26px; height: 26px; }
     }
   </style>
 </head>
 <body>
   <a class="skip-link" href="#hauptinhalt">Direkt zur Fahrzeugerfassung</a>
-  {% include "_live_clock_widget.html" %}
+  <div class="vehicle-bar">
+    <img src="{{ url_for('static', filename='logo-transparent.png') }}" alt="Gärtner Karosserie und Lack">
+    {% include "_live_clock_widget.html" %}
+    <a href="{{ url_for('partner_dashboard', slug=autohaus['slug']) }}" class="btn btn-outline-dark">Zur Übersicht</a>
+  </div>
 
   <div class="loading-overlay" data-loading-overlay role="dialog" aria-modal="true" aria-labelledby="loading-title">
     <div class="loading-card">
@@ -401,17 +561,59 @@
     <section class="panel" aria-labelledby="partner-vehicle-title">
       <header class="partner-form-header">
         <div class="partner-form-header-copy">
-          <div class="eyebrow">Fahrzeug übermitteln</div>
+          <div class="eyebrow">Fahrzeug anlegen</div>
           <h1 id="partner-vehicle-title">Neues Fahrzeug für {{ autohaus['portal_label'] }}</h1>
-          <p>Vorlage herunterladen, Unterlage analysieren und danach die erkannten Angaben prüfen. Die Datei ist freiwillig.</p>
+          <p>Geben Sie das Fahrzeug oder Kennzeichen an und wählen Sie danach den Wunschtermin.</p>
         </div>
-        <a href="{{ url_for('partner_dashboard', slug=autohaus['slug']) }}" class="btn btn-outline-dark">Zur Übersicht</a>
+        <svg class="vehicle-profile" viewBox="0 0 470 172" fill="none" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="body-sheen" x1=".42" y1="0" x2=".49" y2="1">
+              <stop stop-color="#b2d8e6" stop-opacity=".16"/>
+              <stop offset=".58" stop-color="#dbf2ff" stop-opacity=".05"/>
+              <stop offset=".68" stop-color="#fff" stop-opacity=".14"/>
+              <stop offset="1" stop-color="#b2d8e6" stop-opacity="0"/>
+            </linearGradient>
+            <pattern id="grid-lines" width="21" height="21" patternUnits="userSpaceOnUse">
+              <path d="M21 0H0V21" stroke="#bce1f0" stroke-opacity=".14"/>
+            </pattern>
+            <linearGradient id="grid-light">
+              <stop stop-color="white" stop-opacity="0"/>
+              <stop offset=".45" stop-color="white"/>
+            </linearGradient>
+            <mask id="grid-fade"><rect width="470" height="172" fill="url(#grid-light)"/></mask>
+            <g id="rim" stroke="#b5d5e0">
+              <circle r="30" fill="#192d3a"/>
+              <circle r="23"/><circle r="20.5" opacity=".5"/><circle r="5"/>
+              <g id="spoke" stroke-width=".95">
+                <path d="M-1 -5 -5 -20 M1 -5 5 -20 M-2 -8 H2"/>
+              </g>
+              {% for angle in range(45,360,45) %}<use href="#spoke" transform="rotate({{ angle }})"/>{% endfor %}
+            </g>
+          </defs>
+          <rect width="470" height="172" fill="url(#grid-lines)" mask="url(#grid-fade)"/>
+          <g stroke="#c6e7f2" stroke-opacity=".28" stroke-width=".9">
+            <path d="M15 137.5H470M50 106.5H459M122 18V161M355 18V161M142 36H416M122 150H355"/>
+            <path d="m117 155 10-10m223 10 10-10M43 69h422" stroke-dasharray="6 4"/>
+            <circle cx="122" cy="107" r="37"/><circle cx="355" cy="107" r="37"/>
+          </g>
+          <g stroke="#b7d9e7" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round">
+            <path fill="url(#body-sheen)" d="m36 102 5-10 5-3 5-11q6-10 68-17l36-5q48-23 96-20l35 2q20 2 41 11l43 17 42 5 4 5-4 9 10 11-2 16-28 7-2-12a35 35 0 0 0-70 0l-2 13-158 1-3-15a35 35 0 0 0-70 1l-1 13-49-5 5-5Z"/>
+            <path d="M165 58q45-20 89-17l24 2q22 1 43 12l18 9-172-2Z" fill="#192e3c"/>
+            <path d="m242 41-11 21m18-21-9 21m54-17 19 18M123 61l34 2 7 11 2 22 6 16 117-2 14-21 7-15q2-6-4-10M234 64l-1 13 3 34" stroke-width="1" opacity=".75"/>
+            <path d="M64 82q47-19 108-13c93 4 175-4 199-2M147 79q95 10 188-8m-153 37 108-12 21-12m-99-9h9m65-2h10" stroke-width="1.1"/>
+            <path d="m49 83 36-4-13 8-24 2m-5 10 33-5-7 16-23-1m115 7 149-1M394 94l22-4" />
+            <path d="m409 77-41-3 15 7 24 1" stroke="#ff745e" stroke-width="2.8"/>
+            <path d="m52 84 26-3-10 4-16 1" stroke="#edfaff" stroke-width="1.8"/>
+            <path d="m168 67 5-8h14l3 5-4 3Z" fill="#294957"/>
+          </g>
+          <use href="#rim" x="122" y="107"/><use href="#rim" x="355" y="107"/>
+        </svg>
       </header>
 
       <form method="POST" enctype="multipart/form-data" class="vehicle-wizard" data-upload-form data-vehicle-wizard data-draft-scope="{{ autohaus['id'] }}" data-postback="{{ '1' if request.method == 'POST' else '0' }}" data-completed-drafts='{{ session.get("partner_completed_drafts", []) | tojson }}' data-analysis-url="{{ url_for('partner_neuer_auftrag_analysieren', slug=autohaus['slug']) }}" novalidate>
         {{ csrf_field()|safe }}
         <input type="hidden" name="_draft_id" value="{{ form.get('_draft_id', '') }}">
-        <div class="form-text mb-3" data-draft-status role="status"></div>
+        <div class="form-text" data-draft-status role="status"></div>
         <input type="hidden" name="analyse_abgeschlossen" value="{{ form.get('analyse_abgeschlossen', '') }}" data-analysis-completed>
         <input type="hidden" name="analyse_datei_erforderlich" value="{{ form.get('analyse_datei_erforderlich', '') }}" data-analysis-file-required>
         <input type="hidden" name="analyse_dateisignatur" value="{{ form.get('analyse_dateisignatur', '') }}" data-analysis-file-signature>
@@ -422,7 +624,7 @@
         <nav class="vehicle-progress" aria-label="Schritte der Fahrzeugerfassung">
           <button type="button" class="vehicle-progress-button is-active" data-step-target="1" aria-controls="partner-step-1" aria-current="step">
             <span class="vehicle-progress-number">1</span>
-            <span class="vehicle-progress-copy"><strong>Unterlage &amp; Fahrzeug</strong><span>Vorlage, Analyse, Angaben</span></span>
+            <span class="vehicle-progress-copy"><strong>Fahrzeug</strong><span>Daten eingeben oder auslesen</span></span>
           </button>
           <button type="button" class="vehicle-progress-button" data-step-target="2" aria-controls="partner-step-2">
             <span class="vehicle-progress-number">2</span>
@@ -432,11 +634,11 @@
 
         <section class="vehicle-step is-active" id="partner-step-1" data-form-step="1" aria-labelledby="partner-step-title-1">
           <div class="vehicle-step-title">
-            <h2 id="partner-step-title-1" tabindex="-1">Zuerst die Unterlage, dann die Fahrzeugdaten</h2>
-            <p>Sie können die Vorlage herunterladen oder eine vorhandene Datei verwenden. Prüfen Sie anschließend die erkannten Angaben.</p>
+            <h2 id="partner-step-title-1" tabindex="-1">Fahrzeugdaten erfassen</h2>
+            <p><a href="#fahrzeug" class="fw-semibold">Fahrzeug direkt eingeben</a> oder eine Unterlage auslesen lassen und die Angaben prüfen.</p>
           </div>
-          <div class="row g-4">
-            <div class="col-12">
+          <div class="vehicle-entry-grid">
+            <div>
               <details class="vehicle-advanced" data-document-options open>
                 <summary>Unterlagen hinzufügen und analysieren <span class="text-muted">(optional)</span></summary>
                 <div class="vehicle-advanced-body">
@@ -467,85 +669,89 @@
                 </div>
               </details>
             </div>
-            <div class="col-12">
-              <h3 class="h5 mb-1">3. Fahrzeugdaten prüfen und ergänzen</h3>
-              <p class="text-muted mb-0">Für die Zuordnung genügt Fahrzeug oder Kennzeichen.</p>
-            </div>
-            <div class="col-12">
-              <label class="form-label" for="leistungsart">Auftragsart / Leistung</label>
-              <select id="leistungsart" name="leistungsart" class="form-select form-select-lg">
-                {% for key, meta in auftragsarten.items() %}
-                <option value="{{ key }}" {% if form.get('leistungsart', 'lackierung') == key %}selected{% endif %}>{{ meta['label'] }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div class="col-md-8">
-              <label class="form-label" for="fahrzeug">Fahrzeug</label>
-              <input type="text" id="fahrzeug" name="fahrzeug" class="form-control form-control-lg" placeholder="z. B. Hyundai Tucson" value="{{ form.get('fahrzeug', '') }}" aria-describedby="vehicle-minimum-error">
-            </div>
-            <div class="col-md-4">
-              <label class="form-label" for="kennzeichen">Kennzeichen</label>
-              <input type="text" id="kennzeichen" name="kennzeichen" class="form-control form-control-lg text-uppercase" autocapitalize="characters" autocomplete="off" spellcheck="false" value="{{ form.get('kennzeichen', '') }}" aria-describedby="vehicle-minimum-error">
-            </div>
-            <div class="col-12">
-              <div id="vehicle-minimum-error" class="vehicle-error" data-vehicle-error role="alert">Bitte mindestens Fahrzeug oder Kennzeichen angeben.</div>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label" for="farbcode">Farbcode <span class="text-muted">(optional)</span></label>
-              <input type="text" id="farbcode" name="farbcode" class="form-control form-control-lg" value="{{ form.get('farbcode', '') }}" placeholder="z. B. LB9A / Z5Z5">
-            </div>
-            <div class="col-md-6">
-              <label class="form-label" for="analyse_text">Kurze Schadensbeschreibung</label>
-              <input type="text" id="analyse_text" name="analyse_text" class="form-control form-control-lg" placeholder="z. B. Stoßstange hinten instandsetzen" value="{{ form.get('analyse_text', '') }}">
-            </div>
-            <div class="col-md-6">
-              <label class="form-label" for="kunde_name">Endkunde / Referenz <span class="text-muted">(optional)</span></label>
-              <input type="text" id="kunde_name" name="kunde_name" class="form-control form-control-lg" value="{{ form.get('kunde_name', '') }}" autocomplete="name">
-            </div>
-            <div class="col-md-6">
-              <label class="form-label" for="kontakt_telefon">Handy / WhatsApp Kunde <span class="text-muted">(optional)</span></label>
-              <input type="tel" inputmode="tel" autocomplete="tel" id="kontakt_telefon" name="kontakt_telefon" class="form-control form-control-lg" placeholder="z. B. 0171 1234567" value="{{ form.get('kontakt_telefon', '') }}">
-            </div>
-            <div class="col-12">
-              <details class="vehicle-advanced" {% if form.get('beschreibung') or form.get('fin_nummer') or form.get('hsn_nummer') or form.get('tsn_nummer') or form.get('auftragsnummer') or form.get('farbton') or form.get('farbton_2') %}open{% endif %}>
-                <summary>Weitere Angaben zu Schaden und Fahrzeug <span class="text-muted">(optional)</span></summary>
-                <div class="vehicle-advanced-body">
-                  <div class="row g-3">
-                    <div class="col-md-6">
-                      <label class="form-label" for="upload_notiz">Hinweis zur Unterlage</label>
-                      <input type="text" id="upload_notiz" name="upload_notiz" class="form-control form-control-lg" placeholder="z. B. Kotflügel links, Kratzer" value="{{ form.get('upload_notiz', '') }}">
-                    </div>
-                    <div class="col-12">
-                      <label class="form-label" for="beschreibung">Weitere Beschreibung</label>
-                      <textarea id="beschreibung" name="beschreibung" class="form-control" rows="4" placeholder="Gewünschte Arbeiten, Besonderheiten oder Rückfragen">{{ form.get('beschreibung', '') }}</textarea>
-                    </div>
-                    <div class="col-md-6">
-                      <label class="form-label" for="farbton">Farbton</label>
-                      <input type="text" id="farbton" name="farbton" class="form-control" value="{{ form.get('farbton', '') }}">
-                    </div>
-                    <div class="col-md-6">
-                      <label class="form-label" for="farbton_2">Zweiter Farbton</label>
-                      <input type="text" id="farbton_2" name="farbton_2" class="form-control" value="{{ form.get('farbton_2', '') }}">
-                    </div>
-                    <div class="col-lg-6">
-                      <label class="form-label" for="fin_nummer">Fahrzeug-Identifizierungsnummer (FIN)</label>
-                      <input type="text" id="fin_nummer" name="fin_nummer" class="form-control form-control-lg text-uppercase" value="{{ form.get('fin_nummer', '') }}" autocomplete="off">
-                    </div>
-                    <div class="col-md-2">
-                      <label class="form-label" for="hsn_nummer">HSN</label>
-                      <input type="text" id="hsn_nummer" name="hsn_nummer" class="form-control form-control-lg" value="{{ form.get('hsn_nummer', '') }}" autocomplete="off">
-                    </div>
-                    <div class="col-md-2">
-                      <label class="form-label" for="tsn_nummer">TSN</label>
-                      <input type="text" id="tsn_nummer" name="tsn_nummer" class="form-control form-control-lg text-uppercase" value="{{ form.get('tsn_nummer', '') }}" autocomplete="off">
-                    </div>
-                    <div class="col-md-2">
-                      <label class="form-label" for="auftragsnummer">Auftrag-Nr.</label>
-                      <input type="text" id="auftragsnummer" name="auftragsnummer" class="form-control form-control-lg" value="{{ form.get('auftragsnummer', '') }}" autocomplete="off">
-                    </div>
-                  </div>
+            <div>
+              <div class="row vehicle-fields">
+                <div class="col-12">
+                  <h3 class="h5 mb-1">Fahrzeug und Auftrag</h3>
+                  <p class="text-muted mb-0">Für die Zuordnung genügt Fahrzeug oder Kennzeichen.</p>
                 </div>
-              </details>
+                <div class="col-12">
+                  <label class="form-label" for="leistungsart">Auftragsart / Leistung</label>
+                  <select id="leistungsart" name="leistungsart" class="form-select form-select-lg">
+                    {% for key, meta in auftragsarten.items() %}
+                    <option value="{{ key }}" {% if form.get('leistungsart', 'lackierung') == key %}selected{% endif %}>{{ meta['label'] }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-md-8">
+                  <label class="form-label" for="fahrzeug">Fahrzeug</label>
+                  <input type="text" id="fahrzeug" name="fahrzeug" class="form-control form-control-lg" placeholder="z. B. Hyundai Tucson" value="{{ form.get('fahrzeug', '') }}" aria-describedby="vehicle-minimum-error">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label" for="kennzeichen">Kennzeichen</label>
+                  <input type="text" id="kennzeichen" name="kennzeichen" class="form-control form-control-lg text-uppercase" autocapitalize="characters" autocomplete="off" spellcheck="false" value="{{ form.get('kennzeichen', '') }}" aria-describedby="vehicle-minimum-error">
+                </div>
+                <div class="col-12 field-error-slot">
+                  <div id="vehicle-minimum-error" class="vehicle-error" data-vehicle-error role="alert">Bitte mindestens Fahrzeug oder Kennzeichen angeben.</div>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="farbcode">Farbcode <span class="text-muted">(optional)</span></label>
+                  <input type="text" id="farbcode" name="farbcode" class="form-control form-control-lg" value="{{ form.get('farbcode', '') }}" placeholder="z. B. LB9A / Z5Z5">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="analyse_text">Kurze Schadensbeschreibung</label>
+                  <input type="text" id="analyse_text" name="analyse_text" class="form-control form-control-lg" placeholder="z. B. Stoßstange hinten instandsetzen" value="{{ form.get('analyse_text', '') }}">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="kunde_name">Endkunde / Referenz <span class="text-muted">(optional)</span></label>
+                  <input type="text" id="kunde_name" name="kunde_name" class="form-control form-control-lg" value="{{ form.get('kunde_name', '') }}" autocomplete="name">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="kontakt_telefon">Handy / WhatsApp Kunde <span class="text-muted">(optional)</span></label>
+                  <input type="tel" inputmode="tel" autocomplete="tel" id="kontakt_telefon" name="kontakt_telefon" class="form-control form-control-lg" placeholder="z. B. 0171 1234567" value="{{ form.get('kontakt_telefon', '') }}">
+                </div>
+                <div class="col-12">
+                  <details class="vehicle-advanced" {% if form.get('beschreibung') or form.get('fin_nummer') or form.get('hsn_nummer') or form.get('tsn_nummer') or form.get('auftragsnummer') or form.get('farbton') or form.get('farbton_2') %}open{% endif %}>
+                    <summary>Weitere Angaben zu Schaden und Fahrzeug <span class="text-muted">(optional)</span></summary>
+                    <div class="vehicle-advanced-body">
+                      <div class="row g-3">
+                        <div class="col-md-6">
+                          <label class="form-label" for="upload_notiz">Hinweis zur Unterlage</label>
+                          <input type="text" id="upload_notiz" name="upload_notiz" class="form-control form-control-lg" placeholder="z. B. Kotflügel links, Kratzer" value="{{ form.get('upload_notiz', '') }}">
+                        </div>
+                        <div class="col-12">
+                          <label class="form-label" for="beschreibung">Weitere Beschreibung</label>
+                          <textarea id="beschreibung" name="beschreibung" class="form-control" rows="4" placeholder="Gewünschte Arbeiten, Besonderheiten oder Rückfragen">{{ form.get('beschreibung', '') }}</textarea>
+                        </div>
+                        <div class="col-md-6">
+                          <label class="form-label" for="farbton">Farbton</label>
+                          <input type="text" id="farbton" name="farbton" class="form-control" value="{{ form.get('farbton', '') }}">
+                        </div>
+                        <div class="col-md-6">
+                          <label class="form-label" for="farbton_2">Zweiter Farbton</label>
+                          <input type="text" id="farbton_2" name="farbton_2" class="form-control" value="{{ form.get('farbton_2', '') }}">
+                        </div>
+                        <div class="col-lg-6">
+                          <label class="form-label" for="fin_nummer">Fahrzeug-Identifizierungsnummer (FIN)</label>
+                          <input type="text" id="fin_nummer" name="fin_nummer" class="form-control form-control-lg text-uppercase" value="{{ form.get('fin_nummer', '') }}" autocomplete="off">
+                        </div>
+                        <div class="col-md-2">
+                          <label class="form-label" for="hsn_nummer">HSN</label>
+                          <input type="text" id="hsn_nummer" name="hsn_nummer" class="form-control form-control-lg" value="{{ form.get('hsn_nummer', '') }}" autocomplete="off">
+                        </div>
+                        <div class="col-md-2">
+                          <label class="form-label" for="tsn_nummer">TSN</label>
+                          <input type="text" id="tsn_nummer" name="tsn_nummer" class="form-control form-control-lg text-uppercase" value="{{ form.get('tsn_nummer', '') }}" autocomplete="off">
+                        </div>
+                        <div class="col-md-2">
+                          <label class="form-label" for="auftragsnummer">Auftrag-Nr.</label>
+                          <input type="text" id="auftragsnummer" name="auftragsnummer" class="form-control form-control-lg" value="{{ form.get('auftragsnummer', '') }}" autocomplete="off">
+                        </div>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -567,7 +773,7 @@
                   </select>
                   <div class="transport-note">Die Bezeichnungen der Termine passen sich der Transportart an.</div>
                 </div>
-                <div class="col-12">
+                <div class="col-12 vehicle-date">
                   <label class="form-label" for="annahme_datum" data-annahme-label>Fahrzeug wird von Ihnen angeliefert</label>
                   <div class="row g-2">
                     <div class="col-7">
@@ -578,7 +784,7 @@
                     </div>
                   </div>
                 </div>
-                <div class="col-12">
+                <div class="col-12 vehicle-date">
                   <label class="form-label" for="abholtermin" data-abholung-label>Fahrzeug wird von Ihnen geholt</label>
                   <div class="row g-2">
                     <div class="col-7">

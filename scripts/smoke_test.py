@@ -1063,7 +1063,9 @@ def main():
         partner_new_html = partner_new_response.get_data(as_text=True)
         partner_new_flow_ok = (
             partner_new_response.status_code == 200
-            and "Zuerst die Unterlage, dann die Fahrzeugdaten" in partner_new_html
+            and "Fahrzeugdaten erfassen" in partner_new_html
+            and 'href="#fahrzeug"' in partner_new_html
+            and "Fahrzeug direkt eingeben" in partner_new_html
             and "Datei analysieren &amp; Felder eintragen" in partner_new_html
             and "Erst mit „Auftrag jetzt senden“ wird der Auftrag angelegt" in partner_new_html
             and "Mit der Analyse wird direkt ein Auftrag vorbereitet" not in partner_new_html
