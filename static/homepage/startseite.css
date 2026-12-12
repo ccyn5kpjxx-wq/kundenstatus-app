@@ -193,7 +193,7 @@ a:hover .wi-arrow { transform:translateX(4px); color:var(--red) }
 .partner-heading h2 { font-size:clamp(26px,2.4vw,36px) }
 .partner-heading .text-link { color:white; min-height:44px }
 .partner-heading .wi { color:#ff5146 }
-.partner-logos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:30px }
+.partner-logos { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,4fr); margin-top:30px }
 .partner-logos ul { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); list-style:none; padding:0 }
 .partner-logos li { display:flex; align-items:center; justify-content:center; flex-direction:column; gap:6px; min-height:80px; padding:10px 12px; text-align:center }
 .partner-logos ul + ul,.partner-logos li + li { border-left:1px solid #423d39 }
@@ -212,6 +212,7 @@ a:hover .wi-arrow { transform:translateX(4px); color:var(--red) }
   .partner-logos { margin-top:18px; row-gap:10px }
   .partner-logos ul { grid-auto-flow:row; grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:10px }
   .partner-logos li:nth-child(odd) { border-left:0 }
+  .partner-logos li:last-child:nth-child(odd) { grid-column:1 / -1 }
   .partner-logos ul + ul { padding-top:10px }
   .partner-logos li { min-height:65px; padding:8px 10px }
   .partner-logos img { max-width:124px; height:36px }

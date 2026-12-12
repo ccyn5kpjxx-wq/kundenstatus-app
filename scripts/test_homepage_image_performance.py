@@ -72,7 +72,11 @@ class HomepageImagePerformanceTest(unittest.TestCase):
         html = self.client.get("/homepage").get_data(as_text=True)
         section = html.split('id="partner"', 1)[1].split('</section>', 1)[0]
         logos = Markup(section).images
-        self.assertEqual(len(logos), 8)
+        self.assertEqual(len(logos), 9)
+        self.assertEqual(len({img["src"] for img in logos}), len(logos))
+        dealers = Markup(section.split('</ul>', 1)[0]).images
+        self.assertTrue(any(img['alt'] == 'Autohaus Günther GmbH, Walldürn'
+                            and static_path(img['src']).name == 'autohaus-guenther.svg' for img in dealers))
         self.assertIn('Autohaus Ralph Müller OHG', section)
         self.assertIn('Fixico', [img['alt'] for img in logos])
         for logo in logos:
