@@ -3208,6 +3208,7 @@ def restrict_public_site_service():
         return None
     allowed_endpoints = {
         "static",
+        "favicon",
         "oeffentliche_homepage",
         "oeffentlicher_shop",
         "public_root",
@@ -40089,6 +40090,8 @@ def whatsapp_webhook():
 
 @app.route("/favicon.ico")
 def favicon():
+    if is_public_site_request() and PUBLIC_SITE_VARIANT != "rental":
+        return send_file(BASE / "static" / "homepage" / "gaertner.ico", mimetype="image/x-icon", max_age=86400)
     logo_path = BASE / "static" / "logo.png"
     if not logo_path.exists():
         abort(404)

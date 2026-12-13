@@ -370,6 +370,21 @@ def main():
         portal.PUBLIC_SITE_ONLY = False
         shared_client = portal.app.test_client()
         public_host_root = shared_client.get("/", base_url="https://www.example.test")
+        for path, mime in (("/favicon.ico", "image/x-icon"), ("/static/homepage/gaertner.ico", "image/"),
+                           ("/static/homepage/gaertner.svg", "image/svg+xml"),
+                           ("/static/homepage/gaertner-touch.png", "image/png")):
+            asset = shared_client.get(path, base_url="https://www.example.test")
+            public_checks[f"Öffentliches Seitensymbol {path}"] = (
+                asset.status_code == 200 and asset.mimetype.startswith(mime)
+                and (path == "/favicon.ico" or path in public_host_root.get_data(as_text=True))
+                and (not path.endswith(".ico") or asset.data.startswith(b"\x00\x00\x01\x00\x04\x00"))
+            )
+            asset.close()
+        portal_icon = shared_client.get("/favicon.ico", base_url="https://portal.example.test")
+        public_checks["Portalsymbol bleibt separat"] = (
+            portal_icon.status_code == 200 and portal_icon.mimetype == "image/png"
+        )
+        portal_icon.close()
         portal_host_root = shared_client.get("/", base_url="https://portal.example.test")
         public_host_admin = shared_client.get("/admin", base_url="https://www.example.test")
         portal_host_homepage = shared_client.get("/homepage", base_url="https://portal.example.test")

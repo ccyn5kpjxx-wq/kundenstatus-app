@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Gärtner Karosserie &amp; Lack</title>
+  <rect width="64" height="64" rx="13" fill="#fff"/>
+  <path fill="#ed321d" d="M3 25c7-8 12-8 20-10C31 12 33 6 42 6c8 0 15 5 19 10-7-3-13-5-19-5-8 0-12 6-20 8-7 1-13 2-19 6Z"/>
+  <path fill="#202020" d="M56 21H32C19 21 12 27 9 37 6 48 11 55 23 55h23l7-21H32l-2.6 8H40l-1.6 5H25c-5.3 0-6.7-3.1-5.2-8.5C21.5 32.6 25 30 31.7 30H53Z"/>
+</svg>
