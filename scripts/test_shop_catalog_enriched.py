@@ -423,6 +423,21 @@ class EnrichmentChecks(unittest.TestCase):
         self.assertEqual(catalog.variants(a['selection_id'])['total'], 1)
         self.assertIsNone(catalog.variants(b['selection_id']))
 
+    def test_studio_finish_aliases_only_match_reviewed_photos_and_preserve_catalogue(self):
+        black = wheel(name='Synthetic Black Glossy')
+        silver = wheel('b', name='Synthetic Silver', details={'Farbe': 'Silver'})
+        unreviewed = wheel('c', name='Synthetic Schwarz')
+        face = {'reviewed': True, 'width': 800, 'height': 800, 'cx': 400, 'cy': 400,
+                'rx': 350, 'ry': 350, 'rotation': 0, 'hub': {'x': 400, 'y': 400}}
+        evidence = {rim['selection_id']: {'variant_fingerprint': variant_fingerprint(rim),
+                                         'photo': PHOTO, 'photo_face': face} for rim in (black, silver)}
+        catalog = catalogue([black, silver, unreviewed], browsing_evidence=evidence)
+        for query, rim in (('schwarz', black), ('Schwarz glänzend', black), ('silber', silver)):
+            result = catalog.page(studio='1', q=query, department='wheels')
+            self.assertEqual([item['id'] for item in result['items']], [rim['selection_id']])
+        self.assertEqual(catalog.page(studio='1', q='schwarz silber')['total'], 0)
+        self.assertEqual(catalog.page(q='silber')['total'], 0)
+
     def test_photo_geometry_requires_review_and_exact_variant_and_photo(self):
         rim = wheel()
         face = {'reviewed': True, 'width': 800, 'height': 800, 'cx': 400, 'cy': 400,

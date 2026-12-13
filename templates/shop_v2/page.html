@@ -15,7 +15,10 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='google_ads_tracking.css') }}">
   <script src="{{ url_for('static', filename='google_ads_tracking.js') }}" data-privacy-url="{{ feature_links.privacy or '/datenschutz' }}" data-purchase-label="AW-18349808556/6QSkCKmYvLodEKy3761E" data-shop-lead-label="AW-18349808556/lupOCKyYvLodEKy3761E" defer></script>
   <script src="{{ url_for('static', filename='shop_v2/conversions.js') }}" defer></script>
-  {% if page_key == 'felgenstudio' %}<link rel="stylesheet" href="{{ url_for('static', filename='shop_v2/studio.css') }}">{% endif %}
+  {% if page_key == 'felgenstudio' %}
+  <link rel="preload" as="image" href="{{ studio_config.demo.src }}" fetchpriority="high">
+  <link rel="stylesheet" href="{{ url_for('static', filename='shop_v2/studio.css', v='20261213-drehung') }}">
+  {% endif %}
   {% if page_key == 'komplettraeder' %}<link rel="stylesheet" href="{{ url_for('static', filename='shop_v2/complete.css') }}">{% endif %}
   {% set storefront = page_key not in ['felgenstudio', 'order_status'] %}
   {% if storefront %}<link rel="stylesheet" href="{{ url_for('static', filename='shop_v2/storefront.css') }}">{% endif %}
@@ -35,7 +38,7 @@
   <script src="{{ url_for('static', filename='shop_v2/shop.js', v='20261127-reifenlink') }}" defer></script>
   <script src="{{ url_for('static', filename='shop_v2/analytics.js') }}" defer></script>
   <script src="{{ url_for('static', filename='shop_v2/rim-families.js') }}" defer></script>
-  {% if page_key == 'felgenstudio' %}<script src="{{ url_for('static', filename='shop_v2/studio.js', v='20261124-kundenwege') }}" defer></script><script src="{{ url_for('static', filename='shop_v2/studio-zoom.js') }}" defer></script><script src="{{ url_for('static', filename='shop_v2/studio-api.js') }}" defer></script>{% endif %}
+  {% if page_key == 'felgenstudio' %}<script src="{{ url_for('static', filename='shop_v2/studio-orbit.js', v='20261213-drehung') }}" defer></script><script src="{{ url_for('static', filename='shop_v2/studio.js', v='20261213-drehung') }}" defer></script><script src="{{ url_for('static', filename='shop_v2/studio-zoom.js') }}" defer></script><script src="{{ url_for('static', filename='shop_v2/studio-api.js', v='20261213-drehung') }}" defer></script>{% endif %}
 </head>
 <body class="modern-shop catalog-page{{ ' shop-storefront' if storefront else '' }}{{ ' wheel-studio' if page_key == 'felgenstudio' else '' }}" data-page="{{ page_key }}" data-department="{{ department }}"
       data-api="/shop/api/v2" data-order-id="{{ order_id }}" data-return-kind="{{ return_kind }}"

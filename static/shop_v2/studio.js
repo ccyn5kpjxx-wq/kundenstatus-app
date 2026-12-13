@@ -168,18 +168,49 @@
     const finish=String(colours||product?.name||'').normalize('NFKC').toLocaleLowerCase('de');
     return /black|schwarz|anthra[cz]it|graphit|gunmetal/.test(finish)?'contrast':'dark';
   }
-  function paintRimFace(context, texture, x, y, outerRadius, target = {}, backdrop = 'dark') {
+  // The reference car has red calipers on the inboard side of each wheel.
+  // Show the disc only through transparent openings of the reviewed catalogue face.
+  function paintDemoBrake(ctx, right, contrast) {
+    ctx.save();
+    if (right) ctx.scale(-1,1);
+    const metal = ctx.createLinearGradient(-.7,-.6,.7,.7);
+    metal.addColorStop(0, '#161514');
+    metal.addColorStop(.33, contrast ? '#65605b' : '#3f3c38');
+    metal.addColorStop(.7, '#211f1e');
+    metal.addColorStop(1, '#46413b');
+    ctx.fillStyle = metal;
+    ctx.beginPath(); ctx.arc(0,0,.73,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#171616';
+    ctx.beginPath(); ctx.arc(0,0,.36,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#0c0b0bcc';
+    ctx.lineWidth = .022;
+    ctx.setLineDash([.018,.12]);
+    for (const r of [.49,.57,.65]) {
+      ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.stroke();
+    }
+    const red = ctx.createLinearGradient(0,-.52,0,.52);
+    red.addColorStop(0,'#470909'); red.addColorStop(.5,'#c71a0b'); red.addColorStop(1,'#5e0904');
+    ctx.fillStyle = red;
+    ctx.beginPath(); ctx.arc(0,0,.815,-.72,.72);
+    ctx.lineTo(.41,.44); ctx.lineTo(.41,-.44); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  function paintRimFace(context, texture, x, y, outerRadius, target = {}, backdrop = 'dark', demoWheel = null) {
     const face = rimPlacement(texture?.width, texture?.height, outerRadius,target);
     if (!face) return false;
+    return drawFace(context, texture, x, y, face, backdrop, demoWheel, outerRadius);
+  }
+  function drawFace(context, texture, x, y, face, backdrop, demoWheel, outerRadius = face.ry / .84) {
     context.save(); context.translate(x, y); context.rotate(face.rotation*Math.PI/180);
-    // Fully conceal the old wheel. Dark finishes get a lighter neutral recess
-    // so the spokes remain visible without revealing any old brake hardware.
+    // Cover the complete old face before compositing the new rim.
     context.save();context.scale(face.rx+outerRadius*.014,face.ry+outerRadius*.014);
-    const contrast=backdrop==='contrast',inner=contrast?'#727b82':'#090c0f',edge=contrast?'#4a535b':'#07090c',fade=contrast?'rgba(74,83,91,0)':'rgba(7,9,12,0)';
+    const contrast=!demoWheel && backdrop==='contrast',inner=contrast?'#727b82':'#090c0f',edge=contrast?'#4a535b':'#07090c',fade=contrast?'rgba(74,83,91,0)':'rgba(7,9,12,0)';
     const depth = context.createRadialGradient?.(-.15,-.15,0,0,0,1);
     if (depth) { depth.addColorStop(0, inner); depth.addColorStop(.98, edge); depth.addColorStop(1, fade); }
     context.beginPath(); context.arc(0,0,1,0,Math.PI*2);
-    context.globalCompositeOperation = 'source-over'; context.fillStyle = depth || edge; context.fill();context.restore();
+    context.globalCompositeOperation = 'source-over'; context.fillStyle = depth || edge; context.fill();
+    if (demoWheel) paintDemoBrake(context, demoWheel === 'right', backdrop === 'contrast');
+    context.restore();
     context.globalCompositeOperation = 'source-over';
     context.imageSmoothingEnabled = true; context.imageSmoothingQuality = 'high';
     context.drawImage(texture, -face.rx, -face.ry, face.rx * 2, face.ry * 2);
@@ -214,6 +245,11 @@
     if (!ctx) { $('ws-status').textContent = 'Die Fotovorschau ist in diesem Browser nicht verfügbar. Der Felgenkatalog bleibt nutzbar.'; return null; }
     const demo = config.demo || {}, positions = {front: normalizeWheel(demo.front), rear: normalizeWheel(demo.rear)};
     const state = {base: null, rim: null, backdrop:'dark', rimNotice:'', photoKind:'demo', family: null, product: null, active: 'front', original: false, compare: 100, limit: 12, serial: 0, rimSerial: 0, photoUrl: null, disposed: false};
+    const orbit = win.ShopWheelOrbit?.mount({
+      redraw: draw,
+      loadImage: image,
+      canTurn: () => !state.disposed && state.base && state.photoKind === 'demo'
+    });
     const rimCache=new Map();
     // The media service may only have one upstream download slot. Give the selected
     // design priority and fetch visible thumbnails one at a time.
@@ -248,9 +284,30 @@
       }
     }
     const exportUrls = new Set();
-    const status = text => { $('ws-status').textContent = text; };
-    const fold = value => String(value || '').normalize('NFKC').toLocaleLowerCase('de');
-    const queryFold = value => fold(value).replace(/schwarz/g,'black').replace(/silber/g,'silver').replace(/grau/g,'grey');
+    function status(text, quiet = false) {
+      $('ws-status').toggleAttribute('data-quiet', quiet);
+      $('ws-status').textContent = text;
+    }
+    function syncPreview() {
+      orbit?.sync();
+      const axial = orbit?.frame?.wheels.length === 0;
+      const ready = Boolean(state.base), available = ready && Boolean(state.rim) && !axial;
+      $('ws-before').disabled = $('ws-compare').disabled = !available;
+      $('ws-enlarge').disabled = $('ws-download').disabled = !ready;
+      $('ws-demo').hidden = ready && state.photoKind === 'demo';
+      $('ws-clear').hidden = !ready || state.photoKind !== 'customer';
+      $('ws-demo-note').hidden = !$('ws-demo').hidden;
+      $('ws-before').setAttribute('aria-pressed',String(state.original));
+      $('ws-compare').value = state.original ? '0' : String(state.compare);
+      $('ws-mode').textContent = axial ? orbit.frame.description : !ready ? 'Designauswahl' : state.original ? 'Originalansicht' :
+        !state.rim ? 'Designauswahl' : state.compare < 100 ? 'Vergleich' : 'Felgenvorschau';
+      $('ws-look-name').textContent = axial ? 'Für die Felgenansicht weiterdrehen' : state.original ? 'Originalfelgen' :
+        (state.product || state.family?.representative)?.name || 'Originalfelgen';
+    }
+    function resetComparison() {
+      state.original = false;
+      state.compare = 100;
+    }
     function revokePhoto() { if (state.photoUrl) { win.URL.revokeObjectURL(state.photoUrl); state.photoUrl = null; } }
     function resetPositions() {
       const custom=state.photoKind==='customer';
@@ -263,13 +320,38 @@
     function wheelRadius(wheel) { return wheel.r * canvas.width; }
     function drawWheel(context, wheel) {
       const x = wheel.x * canvas.width, y = wheel.y * canvas.height, r = wheelRadius(wheel);
-      if (state.rim) paintRimFace(context, state.rim, x, y, r,wheel.face,state.backdrop);
+      const demoWheel = state.photoKind === 'demo' ? (wheel === positions.front ? 'right' : 'left') : null;
+      if (state.rim) paintRimFace(context, state.rim, x, y, r, wheel.face, state.backdrop, demoWheel);
     }
     function paintScene(context, {guides = true} = {}) {
-      context.drawImage(state.base,0,0,canvas.width,canvas.height);
+      const view = orbit?.frame;
+      if (view) {
+        // Use the same camera and crop for the live preview, detail zoom and export.
+        const {image, top, width, height} = view;
+        context.drawImage(image, 1, top+1, width-2, height-2, 0, 0, canvas.width, canvas.height);
+        if (!view.wheels.length) return;
+      } else {
+        context.drawImage(state.base,0,0,canvas.width,canvas.height);
+      }
       if (state.rim && !state.original && state.compare > 0) {
-        context.save(); context.beginPath(); context.rect(canvas.width * (1 - state.compare / 100),0,canvas.width,canvas.height); context.clip();
-        drawWheel(context, positions.front); drawWheel(context, positions.rear); context.restore();
+        const split = canvas.width * state.compare / 100;
+        context.save(); context.beginPath(); context.rect(0,0,split,canvas.height); context.clip();
+        if (view) {
+          context.scale(canvas.width/(view.width-2), canvas.height/(view.height-2));
+          context.translate(-1, -view.top-1);
+          view.wheels.forEach(([x, y, rx, ry, rotation], i) => {
+            drawFace(context, state.rim, x, y, {rx,ry,rotation}, state.backdrop, i ? 'right' : 'left');
+          });
+        } else {
+          drawWheel(context, positions.front);
+          drawWheel(context, positions.rear);
+        }
+        context.restore();
+        if (state.compare < 100) {
+          context.save(); context.fillStyle = 'rgba(255,255,255,.85)';
+          context.fillRect(split - 1, 0, Math.max(2,canvas.width / 720),canvas.height);
+          context.restore();
+        }
       }
       const adjusting = $('ws-stage').classList.contains('ws-positioning') || $('ws-adjust-panel')?.open || doc.querySelector('.ws-adjust')?.open;
       if (guides && adjusting && !state.original) {
@@ -280,6 +362,7 @@
     }
     function draw(options = {}) {
       if (state.disposed) return;
+      syncPreview();
       ctx.clearRect(0,0,canvas.width,canvas.height);
       if (!state.base) { ctx.fillStyle = '#e9e6df'; ctx.fillRect(0,0,canvas.width,canvas.height); }
       else paintScene(ctx, options);
@@ -310,16 +393,17 @@
       if (serial !== state.serial || state.disposed) return;
       const base = doc.createElement('canvas'); base.width = fit.width; base.height = fit.height;
       const context = base.getContext('2d'); if (!context) throw new Error('canvas_unavailable'); context.imageSmoothingEnabled=true; context.imageSmoothingQuality='high'; context.drawImage(img,0,0,fit.width,fit.height);
-      state.base = base; canvas.width = fit.width; canvas.height = fit.height; state.original = false;state.photoKind=kind;
+      orbit?.reset();
+      state.base = base; canvas.width = fit.width; canvas.height = fit.height; resetComparison(); state.photoKind=kind;
       $('ws-stage').style.aspectRatio = `${fit.width} / ${fit.height}`;
-      $('ws-photo-empty').hidden = true; $('ws-image-kind').textContent = kind === 'demo' ? 'KI-generiertes Beispielauto' : 'Dein Foto · bleibt lokal';
-      $('ws-before').setAttribute('aria-pressed','false'); $('ws-before').textContent = 'Original ansehen'; resetPositions(); draw();
+      $('ws-photo-empty').hidden = true; $('ws-image-kind').textContent = kind === 'demo' ? 'Audi RS Q8' : 'Dein Foto';
+      resetPositions(); draw();
     }
     async function useDemo() {
       const serial = ++state.serial; revokePhoto(); $('ws-photo-input').value = '';
-      if (demo.src !== '/static/shop_v2/felgenstudio-demo.png') return;
-      try { await applyPhoto(demo.src,'demo',serial); if (serial === state.serial) status(state.rimNotice||'Beispielauto geladen. Wähle einen Look oder nutze dein eigenes Seitenfoto.'); }
-      catch { if (serial === state.serial) { state.base = null; $('ws-photo-empty').hidden = false; draw(); status('Eigenes Seitenfoto wählen, um die Vorschau zu starten.'); } }
+      if (demo.src !== '/static/shop_v2/felgenstudio-rsq8.webp') return;
+      try { await applyPhoto(demo.src,'demo',serial); if (serial === state.serial) status(state.rimNotice || (state.rim ? 'Felgenansicht geladen.' : 'Audi RS Q8 geladen.'), !state.rimNotice); }
+      catch { if (serial === state.serial) { orbit?.reset(); state.base = null; $('ws-image-kind').textContent = 'Seitenfoto'; $('ws-photo-empty').hidden = false; draw(); status('Eigenes Seitenfoto wählen, um die Vorschau zu starten.'); } }
     }
     async function usePhoto(file) {
       const error = validatePhotoMeta(file); if (error) { $('ws-photo-input').value=''; status(error); return false; }
@@ -352,7 +436,9 @@
     async function showRim(product) {
       const serial = ++state.rimSerial;
       selectedImagePending = true;
-      state.rim=null;state.backdrop=rimBackdrop(product);state.rimNotice='';$('ws-look-name').textContent=product.name;draw();
+      state.rim=null;state.backdrop=rimBackdrop(product);state.rimNotice='';
+      if (state.original) resetComparison();
+      status('Felgenansicht wird geladen …', true); draw();
       const face=photoFace(product.photo_face);
       const cacheKey=JSON.stringify([product.photo,face]);
       try {
@@ -360,7 +446,7 @@
         let texture=rimCache.get(cacheKey);
         if(!texture){const img=await image(product.photo,()=>serial===state.rimSerial&&!state.disposed);if(serial!==state.rimSerial||state.disposed)return;texture=rimTexture(img,face);if(!texture)throw new Error('photo_face');
           rimCache.set(cacheKey,texture);if(rimCache.size>8)rimCache.delete(rimCache.keys().next().value);}
-        if(serial!==state.rimSerial||state.disposed)return;state.rim=texture;status('Felgenansicht geladen. Klicke auf ein Rad, um es näher anzusehen.');draw();
+        if(serial!==state.rimSerial||state.disposed)return;state.rim=texture;status('Felgenansicht geladen. Klicke auf ein Rad, um es näher anzusehen.', true);draw();
       } catch { if (serial === state.rimSerial) { state.rim = null;state.rimNotice='Das Felgenbild konnte nicht geladen werden. Wähle das Design erneut.'; draw(); status(state.rimNotice); } }
       finally { if (serial === state.rimSerial) { selectedImagePending = false; loadNextThumbnail(); } }
     }
@@ -390,11 +476,20 @@
     function selectFamily(family, initialProduct = family.representative) {
       state.family = family; state.product = null; $('ws-selected-name').textContent = family.representative.name;
       $('ws-size').replaceChildren(new win.Option('Größe wählen','')); family.diameters.forEach(d=>$('ws-size').add(new win.Option(`${d} Zoll`,d)));
-      if (family.diameters.length===1) $('ws-size').value=family.diameters[0]; populateVariants(); showRim(initialProduct);
-      doc.querySelectorAll('[data-ws-family]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.wsFamily===family.key)));
+      if (family.diameters.length===1) $('ws-size').value=family.diameters[0];
+      populateVariants();
+      showRim(initialProduct);
+      const grid = $('ws-family-grid');
+      grid.querySelectorAll('[data-ws-family]').forEach(button => {
+        const active = button.dataset.wsFamily === family.key;
+        button.setAttribute('aria-pressed',String(active));
+        if (active) revealDesign(grid, button);
+      });
     }
     function renderFamilies() {
-      const terms=queryFold($('ws-family-query').value).split(/\s+/).filter(Boolean),matches=families.filter(f=>terms.every(term=>fold(f.representative.name).includes(term))),shown=matches.slice(0,state.limit);
+      // The public search also covers colour aliases and article numbers absent from the cards.
+      const shown = families.slice(0,state.limit);
+      $('ws-prev-design').disabled = $('ws-next-design').disabled = shown.length < 2;
       thumbnailObserver?.disconnect();
       visibleThumbnails.clear();
       $('ws-family-grid').replaceChildren(...shown.map(family=>{
@@ -402,26 +497,62 @@
         const img = node('img');
         img.alt = '';
         img.decoding = 'async';
+        img.addEventListener('load', () => img.classList.add('ws-loaded'), {once:true});
         img.fetchPriority = 'low';
         img.dataset.studioPhoto = family.representative.photo;
-        b.append(img,node('span',family.representative.name)); b.addEventListener('click',()=>selectFamily(family));return b;
+        const {name, manufacturer_name:brand} = family.representative;
+        const caption = node('span');
+        if (brand && name.startsWith(brand + ' ')) {
+          const [model, ...finish] = name.slice(brand.length + 1).split(' ');
+          const label = finish.join(' ').replace(/\s+\([A-Z]+\)$/, '').replace(/(\d+) bis (\d+) Zoll/, '$1–$2″');
+          caption.append(node('b',brand.replace(/\s*\/\s*/g,'/') + ' ' + model),node('small',label));
+        } else caption.textContent = name;
+        b.title = name;
+        b.append(img,caption);
+        b.addEventListener('click',()=>selectFamily(family));
+        return b;
       }));
       for (const img of $('ws-family-grid').querySelectorAll('img')) {
         if (thumbnailObserver) thumbnailObserver.observe(img);
         else visibleThumbnails.add(img);
       }
       if (!thumbnailObserver) win.setTimeout(loadNextThumbnail, 0);
-      $('ws-family-count').textContent=matches.length?`${shown.length} von ${matches.length} Designs für die Fotoansicht`:'Kein vorbereitetes Design gefunden. Alle Felgen stehen im Katalog.'; $('ws-family-more').hidden=shown.length>=matches.length;
+      $('ws-family-count').textContent = families.length === 1 ? '1 Design' : families.length + ' Designs';
+      $('ws-family-more').hidden = shown.length >= families.length;
     }
-    $('ws-family-query').addEventListener('input',()=>{state.limit=12;renderFamilies();}); $('ws-family-more').addEventListener('click',()=>{state.limit+=12;renderFamilies();});
+    function stepDesign(direction) {
+      const grid = $('ws-family-grid');
+      const buttons = Array.from(grid.querySelectorAll('[data-ws-family]'));
+      if (!buttons.length) return;
+      const active = buttons.findIndex(button => button.getAttribute('aria-pressed') === 'true');
+      const index = active < 0 ? (direction > 0 ? 0 : buttons.length-1) : (active+direction+buttons.length)%buttons.length;
+      buttons[index].click();
+    }
+    function revealDesign(grid, button) {
+      // Keep navigation local to the catalogue, including the horizontal strip on mobile.
+      const bounds = grid.getBoundingClientRect(), tile = button.getBoundingClientRect();
+      if (tile.left < bounds.left - 1 || tile.right > bounds.right + 1) grid.scrollLeft += tile.left - bounds.left;
+      if (tile.top < bounds.top - 1 || tile.bottom > bounds.bottom + 1) grid.scrollTop += tile.top - bounds.top;
+    }
+    $('ws-prev-design').addEventListener('click', () => stepDesign(-1));
+    $('ws-next-design').addEventListener('click', () => stepDesign(1));
+    $('ws-family-more').addEventListener('click',()=>{state.limit+=12;renderFamilies();});
     $('ws-size').addEventListener('change',populateVariants); $('ws-variant').addEventListener('change',()=>{
       const selected=state.family?.rows.find(p=>p.selection_id===$('ws-variant').value&&p.diameter===$('ws-size').value)||null;
       state.product=selected;price(selected);$('ws-configure').href=doc.body.dataset.completeUrl+(selected?'?artikel='+encodeURIComponent(selected.selection_id):''); if(selected)showRim(selected);
     });
     $('ws-photo-input').addEventListener('change',()=>{const file=$('ws-photo-input').files?.[0];if(file)usePhoto(file);}); $('ws-demo').addEventListener('click',useDemo);
-    $('ws-clear').addEventListener('click',()=>{state.serial++;revokePhoto();state.base=null;$('ws-photo-input').value='';$('ws-image-kind').textContent='Dein Seitenfoto';$('ws-photo-empty').hidden=false;draw();status('Das Foto wurde aus der Vorschau entfernt.');});
-    $('ws-before').addEventListener('click',()=>{state.original=!state.original;$('ws-before').setAttribute('aria-pressed',String(state.original));$('ws-before').textContent=state.original?'Neuen Look ansehen':'Original ansehen';draw();});
-    $('ws-compare').addEventListener('input',()=>{state.compare=Number($('ws-compare').value);draw();});
+    $('ws-clear').addEventListener('click',()=>{state.serial++;revokePhoto();orbit?.reset();state.base=null;resetComparison();$('ws-stage').style.removeProperty('aspect-ratio');$('ws-photo-input').value='';$('ws-image-kind').textContent='Dein Seitenfoto';$('ws-photo-empty').hidden=false;draw();status('Das Foto wurde aus der Vorschau entfernt.');});
+    $('ws-before').addEventListener('click', () => {
+      state.original = !state.original;
+      if (!state.original && !state.compare) state.compare = 100;
+      draw();
+    });
+    $('ws-compare').addEventListener('input', () => {
+      state.compare = Number($('ws-compare').value);
+      state.original = state.compare === 0;
+      draw();
+    });
     doc.querySelectorAll('[name="ws-wheel"]').forEach(input=>input.addEventListener('change',()=>{if(input.checked){state.active=input.value;syncControls();draw();}}));
     for (const [id,axis,divisor] of [['ws-radius','r',100],['ws-x','x',100],['ws-y','y',100]]) $(id).addEventListener('input',()=>{positions[state.active]=normalizeWheel({...positions[state.active],[axis]:Number($(id).value)/divisor});draw();});
     $('ws-reset-position').addEventListener('click',()=>{resetPositions();draw();}); doc.querySelector('.ws-adjust').addEventListener('toggle',()=>draw());
@@ -444,11 +575,24 @@
       allFamilies=G.group(products);
       families=allFamilies.flatMap(family=>{const representative=family.rows.find(product=>photoFace(product.photo_face));return representative?[{...family,representative}]:[];});
       state.family=null;state.product=null;state.rim=null;state.rimSerial++;state.limit=12;selectedImagePending=false;
-      price(null);renderFamilies();draw();
-      const article=new win.URLSearchParams(win.location.search).get('artikel');
+      $('ws-selected-name').textContent = 'Wähle zuerst ein Design.';
+      $('ws-size').replaceChildren(new win.Option('Größe wählen',''));
+      $('ws-size').disabled = !families.length;
+      populateVariants();
+      const article=$('ws-family-query').value.trim() ? null : new win.URLSearchParams(win.location.search).get('artikel');
       const requested=products.find(p=>p.selection_id===article);
       const family=requested?allFamilies.find(f=>f.rows.includes(requested)):families[0];
-      if(family)selectFamily(family, requested || family.representative);
+      if (requested) state.limit = Math.max(state.limit, families.findIndex(f=>f.key===family?.key)+1);
+      renderFamilies();
+      $('ws-family-grid').scrollTop = $('ws-family-grid').scrollLeft = 0;
+      if(family) {
+        $('ws-size').disabled = false;
+        selectFamily(family, requested || family.representative);
+      } else {
+        resetComparison();
+        state.rimNotice = '';
+        status('', true); draw();
+      }
       if(requested){$('ws-size').value=requested.diameter;populateVariants();$('ws-variant').value=requested.selection_id;state.product=requested;price(requested);$('ws-configure').href=doc.body.dataset.completeUrl+'?artikel='+encodeURIComponent(requested.selection_id);}
       return products.length;
     }

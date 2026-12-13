@@ -34,7 +34,7 @@ PAGES = {
                 'Reifenservice, Ölwechsel, Lackierung und Fahrzeugpflege in Mosbach.'),
     'warenkorb': ('Ihre Auswahl.', '', '',
                    'Produkte, Werkstattleistungen und Versand vor dem Abschluss gemeinsam prüfen.'),
-    'felgenstudio': ('Dein Auto. Deine nächste Felge.', '', '',
+    'felgenstudio': ('Felgenstudio – Felgen am Auto vergleichen', '', '',
                      'Seitenfoto wählen, echte Felgendesigns ausprobieren und näher ansehen.'),
 }
 NAV = [('felgen', 'Felgen'), ('reifen', 'Reifen'), ('komplettraeder', 'Kompletträder'),
@@ -184,11 +184,12 @@ def create_shop_frontend_blueprint(*, url_prefix='/shop', csrf_token=None,
                                workshop_services=WORKSHOP_SERVICES if key == 'service' else {},
                                order_id=order_id, return_kind=return_kind,
                                studio_config={'products': [], 'demo': {
-                                   'src': '/static/shop_v2/felgenstudio-demo.png',
-                                   'front': {'x': .7798145933014353, 'y': .693836344314559, 'r': .06578947368421052,
-                                             'face': {'rxRatio': .8165345454545454, 'ryRatio': .8508072727272727, 'rotation': 3.36}},
-                                   'rear': {'x': .2621471291866029, 'y': .6947927736450584, 'r': .06578947368421052,
-                                            'face': {'rxRatio': .8020872727272727, 'ryRatio': .83984, 'rotation': 2.71}}}},
+                                   'src': '/static/shop_v2/felgenstudio-rsq8.webp',
+                                   # Original photo, 1672 × 941. Tyre centres and rim faces in pixels.
+                                   'front': {'x': 1353 / 1672, 'y': 620 / 941, 'r': 131 / 1672,
+                                             'face': {'rxRatio': 108 / 131, 'ryRatio': 111 / 131}},
+                                   'rear': {'x': 388.5 / 1672, 'y': 620 / 941, 'r': 133 / 1672,
+                                            'face': {'rxRatio': 110 / 133, 'ryRatio': 113 / 133}}}},
                                indexable=(key not in {'warenkorb', 'order_status'}
                                           and current_app.config.get('SHOP_FRONTEND_INDEXABLE') is True),
                                buyer_enabled=current_app.config.get('SHOP_BUYER_ENABLED') is True,

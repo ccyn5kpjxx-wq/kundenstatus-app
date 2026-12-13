@@ -1,12 +1,118 @@
+{% macro icon(path) -%}
+<svg class="ws-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ path }}"/></svg>
+{%- endmacro %}
 <div id="felgenstudio" class="modern-wrap">
-<header class="ws-intro"><div><p class="ws-eyebrow">Gärtner Felgenstudio · Dein Look vor dem Kauf</p><h1>Dein Auto.<br><span>Deine nächste Felge.</span></h1></div><p>Seitenfoto aufnehmen. Felge aussuchen.<br>Den Unterschied direkt sehen.</p></header>
-<div class="ws-workspace"><section class="ws-editor" aria-label="Dein Auto mit neuen Felgen"><div class="ws-editor-toolbar"><span class="ws-demo-badge" id="ws-image-kind">Beispielauto</span><label class="ws-upload ws-upload-top" for="ws-photo-input"><span aria-hidden="true">＋</span> Eigenes Seitenfoto wählen<input type="file" id="ws-photo-input" accept="image/jpeg,image/png,image/webp"></label><div><button type="button" id="ws-demo">Beispiel nutzen</button><button type="button" id="ws-clear">Foto entfernen</button></div></div>
-<div class="ws-stage" id="ws-stage"><canvas id="ws-canvas" width="1440" height="810" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Auto oder Felge näher ansehen. Klicken oder Enter zum Zoomen."></canvas><div class="ws-photo-empty" id="ws-photo-empty" hidden><strong>Dein Auto steht hier.</strong><span>Ein Foto von der Seite genügt.</span></div><div class="ws-stage-caption"><span>Optische Simulation · Klicken zum Zoomen</span><span id="ws-look-name">Neuen Look entdecken</span></div></div>
-<div class="ws-photo-actions"><button type="button" id="ws-before" aria-pressed="false">Original ansehen</button><button type="button" id="ws-enlarge" aria-haspopup="dialog">Ans Auto zoomen ⤢</button><button type="button" id="ws-download">Vorschau speichern</button></div>
-<p class="ws-zoom-hint">Klicke auf ein Rad, um es aus der Nähe anzusehen.</p><p class="ws-privacy">Dein Foto bleibt in diesem Browser. Es wird nicht hochgeladen oder automatisch gespeichert.</p><p class="ws-status" id="ws-status" role="status" aria-live="polite"></p>
-<details class="ws-adjust"><summary>Radpositionen anpassen <span>Tippen, ziehen oder Regler nutzen</span></summary><div class="ws-adjust-grid"><fieldset><legend>Welches Rad?</legend><label><input type="radio" name="ws-wheel" value="front" checked> Vorderrad</label><label><input type="radio" name="ws-wheel" value="rear"> Hinterrad</label></fieldset><label>Radgröße im Foto<input id="ws-radius" type="range" min="3" max="18" step=".1" value="8"></label><label>Waagerecht<input id="ws-x" type="range" min="0" max="100" step=".1" value="75"></label><label>Senkrecht<input id="ws-y" type="range" min="0" max="100" step=".1" value="72"></label><button type="button" id="ws-reset-position">Positionen zurücksetzen</button></div><p>Beide Radmitten treffen. Die Regler ändern nur die Darstellung im Foto, keine reale Reifengröße.</p></details>
-<label class="ws-comparison">Vorher / Nachher <span>Original ↔ neuer Look</span><input id="ws-compare" type="range" min="0" max="100" value="100"></label></section>
-<aside class="ws-selection" aria-labelledby="ws-selection-title"><p class="ws-eyebrow">01 · Das Design</p><h2 id="ws-selection-title">Welche passt zu dir?</h2><label class="ws-search">Felgendesign suchen<input id="ws-family-query" type="search" placeholder="z. B. Borbet, Schwarz, Silber" maxlength="100"></label><p id="ws-family-count" class="ws-family-count"></p><div class="ws-families" id="ws-family-grid"></div><button type="button" id="ws-family-more" class="ws-more">Mehr Designs auf dieser Seite</button><nav class="shop-pagination" aria-label="Felgenstudio-Katalog"><button type="button" id="ws-previous" class="shop-button shop-button-light" disabled>←</button><span id="ws-page-label">Seite 1</span><button type="button" id="ws-next" class="shop-button shop-button-light" disabled>→</button></nav><p id="ws-api-status" class="shop-muted" role="status"></p><a class="ws-full-catalogue" href="{{ url_for('shop_frontend.felgen') }}">Alle Felgen im Katalog ansehen ↗</a>
-<section class="ws-exact"><p class="ws-eyebrow">02 · Deine Ausführung</p><h3 id="ws-selected-name">Felge auswählen</h3><div class="ws-exact-fields"><label>Zollgröße<select id="ws-size"><option value="">Größe wählen</option></select></label><label>Ausführung<select id="ws-variant" disabled><option value="">Ausführung wählen</option></select></label></div><div id="ws-price"></div><a id="ws-configure" class="ws-configure" href="{{ url_for('shop_frontend.komplettraeder') }}">Passende Reifen &amp; Komplettrad planen <span aria-hidden="true">↗</span></a><p>Optische Vorschau. Fahrzeugfreigabe, Gutachten und Reifen werden anschließend gesondert geprüft.</p></section></aside></div>
-<section class="ws-guide"><div><span>01</span><h3>Gerade von der Seite.</h3><p>Beide Räder vollständig im Bild, möglichst auf Augenhöhe.</p></div><div><span>02</span><h3>Deinen Look finden.</h3><p>Design vergleichen und die Radmitten bei Bedarf anpassen.</p></div><div><span>03</span><h3>Passung prüfen.</h3><p>Das Foto ersetzt keine Fahrzeugzuordnung oder ein Gutachten.</p></div></section></div>
+  <header class="ws-intro">
+    <div>
+      <h1>Felgenstudio<span>.</span></h1>
+      <p>Teste Felgen am Audi RS Q8 oder an deinem Auto.</p>
+    </div>
+    <div class="ws-uploads">
+      <label class="ws-upload" for="ws-photo-input">
+        {{ icon('M4 6h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm12 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z') }}
+        Eigenes Foto wählen
+        <input type="file" id="ws-photo-input" aria-describedby="ws-privacy" accept="image/jpeg,image/png,image/webp">
+      </label>
+      <span class="ws-privacy" id="ws-privacy">{{ icon('M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 15v2') }} Dein Foto wird nicht hochgeladen.</span>
+    </div>
+  </header>
+  <div class="ws-workspace">
+    <section class="ws-editor" aria-label="Dein Auto mit neuen Felgen">
+      <div class="ws-viewer">
+        <div class="ws-stage" id="ws-stage">
+          <canvas id="ws-canvas" width="1672" height="941" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Fahrzeug vergrößern. Klicke für eine Detailansicht auf ein Rad."></canvas>
+          <div class="ws-photo-empty" id="ws-photo-empty" hidden>Wähle ein Seitenfoto oder den Audi RS Q8.</div>
+          <div class="ws-stage-head">
+            <div class="ws-vehicle"><strong id="ws-image-kind">Audi RS Q8</strong><span id="ws-demo-note">KI-Beispiel</span></div>
+            <div class="ws-orbit" id="ws-orbit" role="group" aria-label="Audi drehen" hidden>
+              <button type="button" id="ws-turn-prev" aria-label="Vorherige Fahrzeugansicht" title="Eine Ansicht zurück">{{ icon('m14 6-6 6 6 6') }}</button>
+              <button type="button" id="ws-turn-next" aria-label="Audi drehen, nächste Fahrzeugansicht" title="Weiterdrehen oder am Fahrzeug ziehen">
+                <span>360°<span class="ws-turn-label"> drehen</span></span>{{ icon('m10 6 6 6-6 6') }}
+              </button>
+            </div>
+            <button type="button" id="ws-enlarge" class="ws-round" aria-haspopup="dialog" aria-label="Vollbild öffnen" title="Vergrößern">
+              {{ icon('M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5') }}
+            </button>
+          </div>
+        </div>
+        <div class="ws-caption">
+          <div>
+            <span class="ws-kicker" id="ws-mode">Felgenvorschau</span>
+            <strong id="ws-look-name" aria-live="polite">Originalfelgen</strong>
+          </div>
+          <div class="ws-skip">
+            <button type="button" id="ws-prev-design" class="ws-round" aria-label="Vorheriges Design" disabled>{{ icon('M20 12H4m7-7-7 7 7 7') }}</button>
+            <button type="button" id="ws-next-design" class="ws-round" aria-label="Nächstes Design" disabled>{{ icon('M4 12h16m-7-7 7 7-7 7') }}</button>
+          </div>
+        </div>
+      </div>
+      <div class="ws-tools">
+        <div class="ws-photo-actions">
+          <button type="button" id="ws-before" aria-pressed="false">{{ icon('M12 3v18M9 5H4v14h5m6-14h5v14h-5') }} <span>Original</span></button>
+          <label class="ws-comparison"><span class="ws-sr">Anteil der Felgenvorschau</span>
+            <input id="ws-compare" type="range" min="0" max="100" value="100">
+            <span>Vorschau</span>
+          </label>
+          <button type="button" id="ws-download" aria-label="Vorschau speichern" title="Vorschau speichern">{{ icon('M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5') }} <span>Speichern</span></button>
+        </div>
+        <div class="ws-local">
+          <button type="button" id="ws-demo" hidden>Zurück zum Audi RS Q8</button>
+          <button type="button" id="ws-clear" hidden>Foto entfernen</button>
+        </div>
+        <p class="ws-status" id="ws-status" role="status" aria-live="polite"></p>
+        <div class="ws-angle" id="ws-angle" hidden>
+          <button type="button" id="ws-turn-home">{{ icon('M3 11a9 9 0 1 1 2.5 7M3 4v7h7') }} Zur Seitenansicht</button>
+          <span id="ws-angle-name" role="status"></span>
+        </div>
+        <p id="ws-turn-error" role="status" hidden></p>
+        <details class="ws-adjust" id="ws-adjust-panel">
+          <summary>{{ icon('M3 6h6m4 0h8M3 12h12m4 0h2M3 18h3m4 0h11M9 4v4M15 10v4M6 16v4') }} Radpositionen anpassen</summary>
+          <div class="ws-adjust-grid">
+            <fieldset><legend class="ws-sr">Welches Rad?</legend>
+              <label><input type="radio" name="ws-wheel" value="front" checked> Vorderrad</label>
+              <label><input type="radio" name="ws-wheel" value="rear"> Hinterrad</label>
+            </fieldset>
+            <label>Radgröße im Foto<input id="ws-radius" type="range" min="3" max="18" step=".1" value="8"></label>
+            <label>Waagerecht<input id="ws-x" type="range" min="0" max="100" step=".1" value="75"></label>
+            <label>Senkrecht<input id="ws-y" type="range" min="0" max="100" step=".1" value="72"></label>
+            <button type="button" id="ws-reset-position">Zurücksetzen</button>
+          </div>
+          <p>Ziehe die Felge auf die Radmitte oder nutze die Regler. Die Radgröße im Foto hat keinen Einfluss auf die Bestellung.</p>
+        </details>
+      </div>
+      <p class="ws-tip">{{ icon('M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM15 15l6 6M7 10h6m-3-3v6') }} <span id="ws-help">Tippe auf ein Rad, um es zu vergrößern.</span></p>
+    </section>
+    <aside class="ws-selection" aria-labelledby="ws-selection-title">
+      <section class="ws-panel">
+        <div class="ws-panel-title"><h2 id="ws-selection-title">Felge wählen</h2><span id="ws-family-count"></span></div>
+        <label class="ws-search">
+          {{ icon('M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM15 15l6 6') }}
+          <input id="ws-family-query" type="search" aria-label="Felgendesign suchen" placeholder="Marke, Modell oder Farbe" maxlength="100">
+        </label>
+        <div class="ws-families" id="ws-family-grid"></div>
+        <button type="button" id="ws-family-more" class="ws-more" hidden>Mehr Designs anzeigen</button>
+        <p id="ws-api-status" role="status"></p>
+        <div class="ws-panel-foot">
+          <a class="ws-full-catalogue" href="{{ url_for('shop_frontend.felgen') }}">Zum Felgenkatalog {{ icon('M6 18 18 6M7 6h11v11') }}</a>
+          <nav class="ws-pagination" aria-label="Felgenstudio-Katalog" hidden>
+            <button type="button" id="ws-previous" aria-label="Vorherige Katalogseite" disabled>{{ icon('m14 6-6 6 6 6') }}</button>
+            <span id="ws-page-label">Seite 1</span>
+            <button type="button" id="ws-next" aria-label="Nächste Katalogseite" disabled>{{ icon('m10 6 6 6-6 6') }}</button>
+          </nav>
+        </div>
+      </section>
+      <section class="ws-panel ws-exact" aria-labelledby="ws-exact-heading">
+        <h2 id="ws-exact-heading">Größe &amp; Ausführung</h2>
+        <h3 id="ws-selected-name">Wähle zuerst ein Design.</h3>
+        <div class="ws-exact-fields">
+          <label>Zollgröße<select id="ws-size"><option value="">Größe wählen</option></select></label>
+          <label>Ausführung<select id="ws-variant" disabled><option value="">Ausführung wählen</option></select></label>
+        </div>
+        <div id="ws-price"></div>
+        <a id="ws-configure" class="ws-configure" href="{{ url_for('shop_frontend.komplettraeder') }}">Komplettrad planen {{ icon('M4 12h16m-7-7 7 7-7 7') }}</a>
+        <p>Die Vorschau zeigt nur die Optik. Ob Felge und Reifen zu deinem Auto passen, prüfen wir separat.</p>
+      </section>
+    </aside>
+  </div>
+</div>
 <template id="ws-data">{{ studio_config|tojson }}</template>

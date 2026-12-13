@@ -31,10 +31,21 @@
   function mount(win){
     const doc=win.document;if(doc.body.dataset.page!=='felgenstudio'||!win.ShopStorefront||!win.ShopWheelStudioController)return null;
     const $=id=>doc.getElementById(id),engine=win.ShopWheelStudioController;
-    let page=1,sequence=0,timer=null,requestedLoaded=false;
+    let page=1,sequence=0,timer=null;
     const linked=new win.URLSearchParams(win.location.search).get('artikel');
+    function notice(message,quiet=false){
+      const target=$('ws-api-status');
+      target.toggleAttribute?.('data-quiet',quiet);
+      target.textContent=message;
+    }
+    function navigation(hasMore){
+      $('ws-previous').disabled=page<=1;
+      $('ws-next').disabled=!hasMore;
+      const nav=$('ws-page-label').closest?.('nav');
+      if(nav)nav.hidden=page<=1&&!hasMore;
+    }
     async function load(){
-      const run=++sequence;$('ws-api-status').textContent='Vorbereitete Felgenansichten werden geladen …';$('ws-next').disabled=true;$('ws-previous').disabled=true;
+      const run=++sequence;notice('Felgen werden geladen …',true);$('ws-next').disabled=true;$('ws-previous').disabled=true;
       try{
         const query=new win.URLSearchParams({department:'wheels',studio:'1',page:String(page),page_size:'24'});
         const q=$('ws-family-query').value.trim();if(q)query.set('q',q);
@@ -42,16 +53,28 @@
         if(run!==sequence)return;
         if(!Array.isArray(result.items)||result.items.length>24||result.page!==page||!Number.isInteger(result.total))throw new Error('invalid_public_page');
         const products=result.items.map(normaliseProduct).filter(Boolean);
-        if(!requestedLoaded&&typeof linked==='string'&&RIM.test(linked)&&!products.some(row=>row.selection_id===linked)){
-          requestedLoaded=true;
-          try{const item=normaliseProduct((await win.ShopStorefront.read('/products/'+encodeURIComponent(linked)+'?quantity=4')).item);if(run!==sequence)return;if(item)products.unshift(item);}catch(_){/* only released products may be shown */}
+        if (!q && page === 1 && typeof linked === 'string' && RIM.test(linked) &&
+            !products.some(row => row.selection_id === linked)) {
+          try {
+            const response = await win.ShopStorefront.read('/products/'+encodeURIComponent(linked)+'?quantity=4');
+            const item = normaliseProduct(response.item);
+            if (item && item.selection_id === linked) products.unshift(item);
+          } catch (_) { /* only released products may be shown */ }
         }
+        if(run!==sequence)return;
         engine.setProducts(products);
-        $('ws-api-status').textContent=result.total?result.total+' vorbereitete Ausführungen · Fotoansicht ohne Fahrzeugfreigabe':'Für diese Suche ist noch keine geprüfte Fotoansicht vorhanden. Alle Felgen bleiben im Katalog sichtbar.';
-        $('ws-page-label').textContent='Seite '+page;$('ws-previous').disabled=page<=1;$('ws-next').disabled=result.has_more!==true;
-      }catch(_){if(run===sequence)$('ws-api-status').textContent='Die Felgenansichten sind gerade nicht abrufbar. Ihr eigenes Foto bleibt nur in diesem Browser.';}
+        if (products.some(row=>row.photo_face)) notice(result.total+' Ausführungen im Katalog.',true);
+        else notice('Keine Fotoansicht gefunden. Versuche eine andere Marke oder Farbe.');
+        $('ws-page-label').textContent='Seite '+page+' / '+Math.max(page, Math.ceil(result.total/24));
+        navigation(result.has_more===true);
+      }catch(_){
+        if(run===sequence){
+          notice('Felgen konnten nicht geladen werden. Bitte versuche es erneut.');
+          navigation(false);
+        }
+      }
     }
-    $('ws-family-query').addEventListener('input',()=>{if(timer!==null)win.clearTimeout(timer);timer=win.setTimeout(()=>{page=1;load();},450);});
+    $('ws-family-query').addEventListener('input',()=>{sequence++;if(timer!==null)win.clearTimeout(timer);timer=win.setTimeout(()=>{page=1;load();},450);});
     $('ws-previous').addEventListener('click',()=>{if(page>1){page--;load();}});$('ws-next').addEventListener('click',()=>{page++;load();});
     load();return {load};
   }

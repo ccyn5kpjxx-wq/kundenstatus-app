@@ -20,6 +20,13 @@ def _norm(value):
     return ' '.join(unicodedata.normalize('NFKC', value).split()).casefold()
 
 
+def _studio_search(text):
+    """Expand finish names on reviewed wheel photos only, leaving the public index untouched."""
+    finishes = (('schwarz', 'black'), ('silber', 'silver'), ('grau', 'grey', 'gray'),
+                ('glanzend', 'glossy'), ('matt', 'matte'))
+    return ' '.join([text, *(' '.join(group) for group in finishes if any(word in text for word in group))])
+
+
 def _sale_dimensions(proof, row):
     """Project reviewed exact-variant dimensions, never vehicle approval."""
     if (not isinstance(proof, Mapping) or proof.get('confirmed') is not True
@@ -585,6 +592,10 @@ class EnrichedPublicCatalog(PublicCatalog):
             kwargs['_entries'] = (match for entry in self._rows.values()
                 if (department is None or entry['public']['department'] == department)
                 and (match := self._wheel_index.project(entry, selection)) is not None)
+        if studio == '1' and kwargs.get('q'):
+            candidates = kwargs.get('_entries', self._rows.values())
+            kwargs['_entries'] = (dict(row, search=_studio_search(row['search']))
+                                  for row in candidates if row['public'].get('photo_face'))
         rows, current = self._page_entries(**kwargs)
         if selection and kwargs.get('sort') is None:
             def vehicle_rank(entry):
