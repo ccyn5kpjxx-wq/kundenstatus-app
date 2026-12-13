@@ -352,7 +352,9 @@ const puts=f=>f.calls.filter(c=>c.url.endsWith('/buyer/address'));
                 source = attrs.get('src') if tag in ('script', 'img') else attrs.get('href') if tag == 'link' else None
                 if source:
                     self.assertTrue(source.startswith('/static/shop_v2/') or source in {
-                        '/static/google_ads_tracking.js', '/static/google_ads_tracking.css'}, source)
+                        '/static/google_ads_tracking.js', '/static/google_ads_tracking.css',
+                        '/static/homepage/gaertner.ico', '/static/homepage/gaertner.svg',
+                        '/static/homepage/gaertner-touch.png'}, source)
                     with self.client.get(source) as asset:
                         self.assertEqual(asset.status_code, 200, source)
 
