@@ -8460,6 +8460,7 @@ BACKUP_TABLES = (
     "mietbild_backups",
     "dateien",
     "datei_backups",
+    "partner_rechnungsarchiv",
     "versicherung_checkpunkte",
     "versicherung_teile",
     "lieferanten_anfragen",
@@ -8597,7 +8598,11 @@ BACKUP_SCHEMA_FEATURES += ("shop_montageauftraege_v1",)
 BACKUP_SCHEMA_FEATURES += ("reifen_angebote_v1",)
 BACKUP_SCHEMA_FEATURES += (inspektionscheckliste.SCHEMA_FEATURE,)
 BACKUP_SCHEMA_FEATURES += (mietkalender_sperren.SCHEMA_FEATURE,)
+BACKUP_SCHEMA_FEATURES += ("partner_rechnungsarchiv_v1",)
 BACKUP_BINARY_FIELDS = {
+    "partner_rechnungsarchiv": {
+        "file_base64": {"suffix": ".pdf", "max_bytes": 8 * 1024 * 1024},
+    },
     "kundenflotten_belege": {
         "original_base64": {"suffix": ".bin", "max_bytes": 8 * 1024 * 1024},
     },
@@ -10212,6 +10217,18 @@ def init_db():
             analyse_hinweis TEXT DEFAULT '',
             hochgeladen_am TEXT NOT NULL,
             FOREIGN KEY (auftrag_id) REFERENCES auftraege(id)
+        );
+
+        CREATE TABLE IF NOT EXISTS partner_rechnungsarchiv (
+            id             INTEGER PRIMARY KEY AUTOINCREMENT,
+            autohaus_id    INTEGER NOT NULL REFERENCES autohaeuser(id),
+            belegnummer    TEXT NOT NULL,
+            belegdatum     TEXT NOT NULL,
+            file_base64    TEXT NOT NULL,
+            size           INTEGER NOT NULL,
+            sha256         TEXT NOT NULL,
+            freigegeben    INTEGER NOT NULL DEFAULT 0,
+            UNIQUE (autohaus_id, belegnummer)
         );
 
         CREATE TABLE IF NOT EXISTS datei_backups (
@@ -23892,6 +23909,12 @@ def notify_workshop_whatsapp_for_new_order(auftrag_id, absender_label="Autohaus"
     return (sent_any, errors) if return_errors else sent_any
 
 
+def abholbereit_hinweis(auftrag):
+    if auftrag.get("transport_art") == "hol_und_bring":
+        return "Das Fahrzeug kann jetzt abgeholt werden."
+    return "Anlieferung durch das Autohaus vorgesehen. Bitte Übergabe abstimmen."
+
+
 def notify_workshop_whatsapp_abholbereit(auftrag_id, autohaus=None):
     """Meldet der Werkstatt per WhatsApp, dass ein Autohaus ein Fahrzeug als abholbereit markiert hat.
 
@@ -23912,7 +23935,7 @@ def notify_workshop_whatsapp_abholbereit(auftrag_id, autohaus=None):
     haus = haus or clean_text(auftrag.get("autohaus_name")) or "Ein Autohaus"
     bezeichnung = " · ".join(teil for teil in (fahrzeug, kennzeichen) if teil)
     body = (
-        f"🚗 Abholbereit: {haus} meldet, dass {bezeichnung} jetzt abgeholt werden kann. "
+        f"🚗 Abholbereit: {haus} meldet {bezeichnung}. {abholbereit_hinweis(auftrag)} "
         "Details stehen in der Werkstatt-Tafel."
     )
     sent_any = False
@@ -50942,6 +50965,8 @@ def validate_backup_binary_reference_completeness(export, reference_map):
         required_tables.update(inspektionscheckliste.BACKUP_TABLES)
     if mietkalender_sperren.SCHEMA_FEATURE not in schema_features:
         required_tables.discard("mietkalender_sperren")
+    if "partner_rechnungsarchiv_v1" not in schema_features:
+        required_tables.discard("partner_rechnungsarchiv")
     if format_version >= 3:
         required_tables.add("fahrzeugeinkauf_scan_treffer")
     if format_version >= 4:
@@ -50966,10 +50991,15 @@ def validate_backup_binary_reference_completeness(export, reference_map):
             if row_id <= 0:
                 raise ValueError(f"Datenpaket ungültig: Tabelle {table_name} enthält eine Zeile ohne ID.")
             for column_name in field_config:
-                if table_name in {"einkauf_eingang_dateien", "mitarbeiter_arbeitsvertraege", "kundenflotten_belege"} and (table_name, row_id, column_name) not in reference_map:
+                if table_name in {"einkauf_eingang_dateien", "mitarbeiter_arbeitsvertraege",
+                                  "kundenflotten_belege", "partner_rechnungsarchiv"} and (table_name, row_id, column_name) not in reference_map:
                     raise ValueError(
                         f"Datenpaket unvollständig: Originaldatei für {table_name} #{row_id} fehlt."
                     )
+                if table_name == "partner_rechnungsarchiv":
+                    ref = reference_map[(table_name, row_id, column_name)]
+                    if ref["size"] != row.get("size") or ref["sha256"] != row.get("sha256"):
+                        raise ValueError("Datenpaket beschädigt: Originaldatei passt nicht zur Partnerrechnung.")
                 if clean_text(row.get(column_name)):
                     raise ValueError(
                         f"Datenpaket ungültig: {table_name}.{column_name} ist in Format v2 nicht externalisiert."
@@ -51343,14 +51373,49 @@ def import_sqlite_rows_into_current_database(imported_db):
         target.close()
 
 
+def ensure_partner_invoice_archive_for_import(*, export=None, source=None, target=None):
+    """Keep archived originals, their dealership assignment and any withdrawn approvals."""
+    table = "partner_rechnungsarchiv"
+    columns = "id,autohaus_id,belegnummer,belegdatum,size,sha256,freigegeben"
+    db = target if target is not None else get_db()
+    try:
+        current = db.execute(f"SELECT {columns} FROM {table}").fetchall()
+    finally:
+        if target is None:
+            db.close()
+    if not current:
+        return
+    try:
+        if source is not None:
+            source.row_factory = sqlite3.Row
+            incoming = source.execute(f"SELECT {columns} FROM {table}").fetchall()
+        else:
+            incoming = (export or {}).get("tables", {}).get(table, [])
+        by_id = {row["id"]: row for row in incoming}
+        for row in current:
+            restored = by_id[row["id"]]
+            if any(restored[key] != row[key] for key in columns.split(",")):
+                raise ValueError()
+            # JSON imports verify external blobs against the metadata before reading rows.
+            if source is not None:
+                encoded = source.execute(f"SELECT file_base64 FROM {table} WHERE id=?", (row["id"],)).fetchone()[0]
+                raw = base64.b64decode(encoded, validate=True)
+                if len(raw) != row["size"] or sha256_bytes(raw) != row["sha256"]:
+                    raise ValueError()
+    except (KeyError, TypeError, ValueError, sqlite3.Error):
+        raise ValueError("Import gestoppt: Partnerrechnungen oder deren Freigaben würden verloren gehen.") from None
+
+
 def ensure_kundenflotten_state_for_import(*, export=None, imported_db=None, target=None):
-    """Reject older backups that would silently erase newly introduced fleet data."""
+    """Reject older backups that would silently erase fleet data or partner invoices."""
     from pathlib import Path
     from werkstatt_flottenportal import ensure_originals_for_import
     if imported_db is not None:
         source = sqlite3.connect(Path(imported_db).resolve().as_uri() + '?mode=ro', uri=True)
         try:
             source_tables = {row[0] for row in source.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if "partner_rechnungsarchiv" in BACKUP_TABLES:
+                ensure_partner_invoice_archive_for_import(source=source, target=target)
         finally:
             source.close()
     else:
@@ -51361,6 +51426,8 @@ def ensure_kundenflotten_state_for_import(*, export=None, imported_db=None, targ
             if name in tables and not isinstance(tables[name], list):
                 raise ValueError("Datenpaket ungültig: Kundenflotten-Tabelle ist keine Liste.")
         source_tables = set(tables)
+        if "partner_rechnungsarchiv" in BACKUP_TABLES:
+            ensure_partner_invoice_archive_for_import(export=export, target=target)
     servicezugang.ensure_state_for_import(get_db=get_db, export=export, imported_db=imported_db, target=target)
     serviceprozess.ensure_serviceprocess_for_import(get_db=get_db, export=export, imported_db=imported_db)
     missing = set(KUNDENFLOTTEN_BACKUP_TABLES) - source_tables
@@ -59545,15 +59612,11 @@ def partner_auftrag(slug, auftrag_id):
         if aktion == "abholbereit":
             # Eigene, schlanke Aktion: NICHT in das grosse Felder-UPDATE unten fallen lassen
             # (das wuerde alle nicht mitgesendeten Felder leeren). Nur das Flag setzen + melden.
-            if (
-                int(auftrag.get("status") or 1) not in (1, 2)
-                or auftrag.get("archiviert")
-                or auftrag.get("transport_art") != "hol_und_bring"
-            ):
+            if int(auftrag.get("status") or 1) not in (1, 2) or auftrag.get("archiviert"):
                 flash("Für diesen Auftrag ist keine Abholbereit-Meldung vorgesehen.", "info")
                 return redirect(url_for("partner_auftrag", slug=slug, auftrag_id=auftrag_id))
             if auftrag.get("fahrzeug_abholbereit"):
-                flash("Das Fahrzeug ist bereits als abholbereit gemeldet. Die Werkstatt holt es ab.", "info")
+                flash("Das Fahrzeug ist bereits als abholbereit gemeldet.", "info")
                 return redirect(url_for("partner_auftrag", slug=slug, auftrag_id=auftrag_id))
             db = get_db()
             timestamp = now_str()
@@ -59562,7 +59625,7 @@ def partner_auftrag(slug, auftrag_id):
                     """UPDATE auftraege
                        SET fahrzeug_abholbereit=1, fahrzeug_abholbereit_am=?, geaendert_am=?
                        WHERE id=? AND autohaus_id=? AND status IN (1, 2)
-                         AND COALESCE(archiviert, 0)=0 AND transport_art='hol_und_bring'
+                         AND COALESCE(archiviert, 0)=0
                          AND COALESCE(fahrzeug_abholbereit, 0)=0""",
                     (timestamp, timestamp, auftrag_id, autohaus["id"]),
                 ).rowcount
@@ -59576,7 +59639,7 @@ def partner_auftrag(slug, auftrag_id):
             add_benachrichtigung(
                 auftrag_id,
                 "Fahrzeug ist abholbereit",
-                f"{haus_name} meldet: Das Fahrzeug kann jetzt von der Werkstatt abgeholt werden.",
+                f"{haus_name} meldet das Fahrzeug als abholbereit. {abholbereit_hinweis(auftrag)}",
                 quelle="autohaus",
             )
             notify_workshop_whatsapp_abholbereit(auftrag_id, autohaus)
@@ -61741,6 +61804,8 @@ service_app = register_service_app(sys.modules[__name__], kundenflotten)
 
 from kunden_rechnungen import register_customer_invoices
 register_customer_invoices(sys.modules[__name__])
+from partner_rechnungsimport import register_partner_invoice_import
+register_partner_invoice_import(sys.modules[__name__])
 from check24_buchungen import register_check24, start_check24_worker
 check24_bookings = register_check24(sys.modules[__name__])
 from werkstatt_mitarbeiter_auftraege import register_employee_orders, ensure_employee_orders_for_import

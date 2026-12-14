@@ -1,3 +1,4 @@
+from itertools import product
 from pathlib import Path
 import sys
 import os
@@ -94,9 +95,9 @@ def main():
     pc = portal.app.test_client()
     with pc.session_transaction() as session:
         session["partner_autohaus_id"] = haus_id
-    for state in (1, 2):
+    for state, transport in product((1, 2), ("standard", "hol_und_bring")):
         db = portal.get_db()
-        db.execute("UPDATE auftraege SET status=?, archiviert=0, transport_art='hol_und_bring', fahrzeug_abholbereit=0, fahrzeug_abholbereit_am='' WHERE id=?", (state, aid))
+        db.execute("UPDATE auftraege SET status=?, archiviert=0, transport_art=?, fahrzeug_abholbereit=0, fahrzeug_abholbereit_am='' WHERE id=?", (state, transport, aid))
         db.commit(); db.close()
         html = pc.get(f"/partner/{slug}/auftrag/{aid}").get_data(as_text=True)
         check(f"Status{state}: one pickup action in the visible hero", html.count('value="abholbereit"') == 1 and html.index('value="abholbereit"') < html.index('data-partner-tabs'))
@@ -106,6 +107,10 @@ def main():
         resp = pc.post(f"/partner/{slug}/auftrag/{aid}", data=csrf_data(pc, {"aktion":"abholbereit"}))
         after = portal.get_auftrag(aid)
         check(f"Status{state}: notice stored when WhatsApp fails", resp.status_code == 302 and after['fahrzeug_abholbereit'] and len(portal.list_benachrichtigungen(aid)) == notifications_before + 1 and whatsapp.call_count == 1)
+        expected = "jetzt abgeholt" if transport == "hol_und_bring" else "Übergabe abstimmen"
+        check(f"Status{state}/{transport}: notification reflects transport",
+              expected in portal.abholbereit_hinweis(after) and
+              any(expected in note['nachricht'] for note in portal.list_benachrichtigungen(aid)))
         check(f"Status{state}: order data and repair state unchanged", all(after[k] == before[k] for k in ['status','kunde_name','kennzeichen','fahrzeug','transport_art','start_datum','fertig_datum','abholtermin']))
         html = pc.get(f"/partner/{slug}/auftrag/{aid}").get_data(as_text=True)
         check(f"Status{state}: confirmation replaces the action in hero", 'Als abholbereit gemeldet' in html.split('data-partner-tabs')[0] and 'value="abholbereit"' not in html)
@@ -116,7 +121,7 @@ def main():
         pc.post(f"/partner/{slug}/auftrag/{aid}", data=csrf_data(pc, {"aktion":"abholbereit"}))
         check(f"Status{state}: ordinary replay does not notify twice", len(portal.list_benachrichtigungen(aid)) == notifications_before + 1 and whatsapp.call_count == 1)
 
-    for state, archived, transport in [(3,0,'hol_und_bring'),(4,0,'hol_und_bring'),(5,0,'hol_und_bring'),(1,1,'hol_und_bring'),(1,0,'standard')]:
+    for (state, archived), transport in product(((3,0),(4,0),(5,0),(1,1),(2,1)), ('standard','hol_und_bring')):
         db=portal.get_db(); db.execute("UPDATE auftraege SET status=?, archiviert=?, transport_art=?, fahrzeug_abholbereit=0 WHERE id=?",(state,archived,transport,aid)); db.commit(); db.close()
         html=pc.get(f"/partner/{slug}/auftrag/{aid}").get_data(as_text=True)
         count=len(portal.list_benachrichtigungen(aid)); whatsapp.reset_mock()
@@ -177,6 +182,15 @@ def main():
     wc.post("/werkstatt", data=csrf_data(wc, {"password": "TEST99"}))
     tafel = wc.get("/werkstatt/tafel").get_data(as_text=True)
     check("Werkstatt-Tafel zeigt Abholbereit-Hinweis", "Fahrzeug ist abholbereit" in tafel)
+
+    check("Holservice zeigt Abholaufforderung", "Fahrzeug ist abholbereit – jetzt abholen" in tafel)
+    db = portal.get_db()
+    db.execute("UPDATE auftraege SET transport_art='standard' WHERE id=?", (aid,))
+    db.commit()
+    db.close()
+    tafel = wc.get("/werkstatt/tafel").get_data(as_text=True)
+    check("Eigenanlieferung zeigt keine Abholaufforderung", "Fahrzeug ist abholbereit – Übergabe abstimmen" in tafel
+          and "Fahrzeug ist abholbereit – jetzt abholen" not in tafel)
 
     # 6) Wechsel auf 'In Arbeit' (3) loescht das Flag -> Hinweis verschwindet
     with wc.session_transaction() as session:

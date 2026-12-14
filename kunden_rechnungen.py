@@ -3,11 +3,14 @@
 Register once with ``register_customer_invoices(portal_module)``. No upload,
 OCR, publication, notification, invoice creation or customer-name matching.
 """
-from datetime import datetime
+import base64
+from datetime import date, datetime
+from hashlib import sha256
+from io import BytesIO
 from pathlib import PurePath
 import re
 
-from flask import Blueprint, abort, make_response, render_template, request, url_for
+from flask import Blueprint, abort, make_response, render_template, request, send_file, url_for
 
 
 _FIELDS = """d.id, d.auftrag_id, d.original_name, d.stored_name, d.mime_type,
@@ -24,16 +27,20 @@ def _search_key(text):
     return re.sub(r"[\W_]+", "", str(text or "").casefold())
 
 
+def _voucher_key(text):
+    return re.sub(r"^(re|rg|gs)0+(?=\d)", r"\1", _search_key(text))
+
+
 def _matches_search(document, query):
-    fields = (document["original_name"], document["fahrzeug"], document["kennzeichen"],
-              f"Auftrag {document['auftrag_id']}", f"Auftrag {document['auftragsnummer'] or ''}")
+    fields = [document["original_name"]]
+    if "auftrag_id" in document:
+        fields.extend((document["fahrzeug"], document["kennzeichen"],
+                       f"Auftrag {document['auftrag_id']}", f"Auftrag {document['auftragsnummer'] or ''}"))
     if any(query in _search_key(field) for field in fields):
         return True
     # The shop often quotes an invoice as RE618 although the file says RE0618.
-    compact_numbers = (_search_key(number) for number in _VOUCHER_NUMBER.findall(document["original_name"]))
     query = re.sub(r"^rechnung(?:snummer)?(?:re)?(?=\d)", "re", query)
-    query = re.sub(r"^(re|rg|gs)0+(?=\d)", r"\1", query)
-    return any(re.sub(r"^(re|rg|gs)0+(?=\d)", r"\1", number) == query for number in compact_numbers)
+    return any(_voucher_key(number) == _voucher_key(query) for number in _VOUCHER_NUMBER.findall(document["original_name"]))
 
 
 def register_customer_invoices(p):
@@ -88,7 +95,42 @@ def register_customer_invoices(p):
             db.close()
         return [item for row in rows if eligible(item := dict(row), audience)]
 
+    def partner_documents(partner_id):
+        items = documents("partner", partner_id=partner_id)
+        seen = {_voucher_key(number) for item in items
+                for number in _VOUCHER_NUMBER.findall(item["original_name"])}
+        # Older originals without a portal order belong only to this partner.
+        # Never select file_base64 for the list or attach a synthetic order.
+        db = p.get_db()
+        try:
+            rows = db.execute(
+                """SELECT id, belegnummer, belegdatum FROM partner_rechnungsarchiv
+                   WHERE autohaus_id=? AND freigegeben=1 ORDER BY belegdatum DESC, id DESC""",
+                (partner_id,),
+            ).fetchall()
+        finally:
+            db.close()
+        for row in rows:
+            number = row["belegnummer"]
+            if not re.fullmatch(r"RE[0-9]{3,}", number) or _voucher_key(number) in seen:
+                continue
+            try:
+                issued = date.fromisoformat(row["belegdatum"])
+            except ValueError:
+                continue
+            items.append({"id": row["id"], "original_name": f"Rechnung_{number}.pdf",
+                          "belegnummer": number, "belegdatum": issued})
+            seen.add(_voucher_key(number))
+        return items
+
     def card(document, **route):
+        if "belegdatum" in document:
+            return {
+                "belegnummer": document["belegnummer"], "name": document["original_name"],
+                "belegdatum": document["belegdatum"].strftime("%d.%m.%Y"),
+                "open_url": url_for("kundenrechnungen.archive_pdf", archive_id=document["id"], download=False, **route),
+                "download_url": url_for("kundenrechnungen.archive_pdf", archive_id=document["id"], download=True, **route),
+            }
         endpoint = "partner_pdf" if "slug" in route else "status_pdf"
         date_label = str(document.get("hochgeladen_am") or "").strip()
         try:
@@ -137,7 +179,10 @@ def register_customer_invoices(p):
             abort(404)
         if b'%PDF-' not in header:
             abort(404)
-        response = private(p.send_upload_file(document, as_attachment=attachment))
+        return pdf_response(p.send_upload_file(document, as_attachment=attachment), attachment)
+
+    def pdf_response(response, attachment):
+        response = private(response)
         if not attachment and response.status_code in {200, 206}:
             response.headers['Content-Disposition'] = response.headers['Content-Disposition'].replace('attachment;', 'inline;', 1)
             response.headers['Content-Security-Policy'] = "sandbox; default-src 'none'; frame-ancestors 'self'"
@@ -148,7 +193,7 @@ def register_customer_invoices(p):
         partner, redirect_response = p.partner_session_required(slug)
         if redirect_response:
             return private(redirect_response)
-        items = documents("partner", partner_id=partner["id"])
+        items = partner_documents(partner["id"])
         total = len(items)
         search = request.args.get("q", "").strip()
         if search:
@@ -180,6 +225,38 @@ def register_customer_invoices(p):
     @bp.get("/partner/<slug>/rechnungen/<int:document_id>/download")
     def partner_pdf_download(slug, document_id):
         return partner_original(slug, document_id, True)
+
+    @bp.get("/partner/<slug>/rechnungen/archiv/<int:archive_id>", defaults={"download": False})
+    @bp.get("/partner/<slug>/rechnungen/archiv/<int:archive_id>/download", defaults={"download": True})
+    def archive_pdf(slug, archive_id, download):
+        partner, redirect_response = p.partner_session_required(slug)
+        if redirect_response:
+            return private(redirect_response)
+        # Reject stale links if an order invoice has since replaced this item.
+        item = next((d for d in partner_documents(partner["id"])
+                     if "belegdatum" in d and d["id"] == archive_id), None)
+        if not item:
+            abort(404)
+        db = p.get_db()
+        try:
+            row = db.execute(
+                """SELECT file_base64, size, sha256 FROM partner_rechnungsarchiv
+                   WHERE id=? AND autohaus_id=? AND freigegeben=1 AND belegnummer=?""",
+                (archive_id, partner["id"], item["belegnummer"]),
+            ).fetchone()
+        finally:
+            db.close()
+        if not row:
+            abort(404)
+        try:
+            payload = base64.b64decode(row["file_base64"], validate=True)
+        except (ValueError, TypeError):
+            abort(404)
+        if (len(payload) != row["size"] or not payload.startswith(b"%PDF-")
+                or sha256(payload).hexdigest() != row["sha256"]):
+            abort(404)
+        return pdf_response(send_file(BytesIO(payload), mimetype="application/pdf",
+                                      download_name=item["original_name"], as_attachment=download), download)
 
     # Deliberately under /status/: the existing service-token guard still runs
     # first, including revoked assignments and driver finance restrictions.

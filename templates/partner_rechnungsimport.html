@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rechnungen bereitstellen · {{ partner.name }}</title>
+  <style>
+    body{margin:0;background:#f1f4f5;color:#182b35;font:16px/1.5 system-ui,sans-serif}
+    main{max-width:780px;margin:3rem auto;padding:0 1rem}
+    article,form{background:white;border:1px solid #ced8de;border-radius:12px;padding:1.25rem;margin:1rem 0}
+    h1,h2{line-height:1.2;margin:.5rem 0} h2{font-size:1.3rem}
+    a{color:#15425c} label,input{display:block;margin:.7rem 0} input[type=checkbox]{display:inline}
+    input{max-width:100%}button{background:#a53420;color:white;border:0;border-radius:7px;padding:.85rem 1rem;font:inherit;cursor:pointer}
+    table{width:100%;text-align:left}th,td{border-bottom:1px solid #e6eaed;padding:.45rem 0}
+    [role=alert]{color:#932419} small{color:#526774}
+  </style>
+</head>
+<body><main>
+<a href="/admin">← Werkstatt</a>
+<h1>Rechnungen bereitstellen</h1>
+<strong>{{ partner.name }}</strong> · {{ partner.adresse_kompakt }}
+{% if error %}<article role="alert">{{ error }} Es wurde nichts gespeichert.</article>{% endif %}
+{% if plan %}
+<article aria-live="polite">
+  <h2>{{ plan|length }} Rechnungen {{ 'bereitgestellt' if released else 'geprüft' }}</h2>
+  {% for label,n in counts.items() %}<div>{{ n }} · {{ label }}</div>{% endfor %}
+  {% if not released %}<p>Noch keine Änderung. Bitte kontrollieren Sie die Zuordnung unten.</p>{% endif %}
+</article>
+{% endif %}
+{% if not released %}
+<form method="post" enctype="multipart/form-data">
+  {{ csrf_field()|safe }}
+  <label for="paket">{{ 'Dasselbe ZIP-Paket erneut auswählen' if plan else 'ZIP-Paket mit ausgestellten Originalrechnungen' }}</label>
+  <input id="paket" name="paket" type="file" accept=".zip" required>
+  {% if plan %}
+  <input type="hidden" name="paket_hash" value="{{ digest }}">
+  <label><input type="checkbox" name="bestaetigt" value="1" required> Ich habe die Zuordnung geprüft und gebe diese Belege für {{ partner.name }} frei.</label>
+  <button name="mode" value="freigeben">Jetzt freigeben</button>
+  <a href="{{ request.path }}">Abbrechen</a>
+  {% else %}
+  <p>Unkomprimiertes ZIP mit ZUGFeRD-PDFs. Für einen Auftrag z. B. <code>RE0123-456.pdf</code>, ohne Auftrag <code>RE0123-archiv.pdf</code>.</p>
+  <p>Nur geprüfte Originale auswählen. Entwürfe und stornierte Rechnungen weglassen.</p>
+  <button name="mode" value="pruefen">Zuordnung prüfen</button>
+  {% endif %}
+  <p><small>Die Freigabe ändert keine Buchungen oder Zahlungen und versendet keine E-Mails.</small></p>
+</form>
+{% endif %}
+{% if plan %}
+<article><h2>Zuordnung</h2>
+<table><thead><tr><th>Rechnung</th><th>Datum</th><th>Auftrag</th><th>Aktion</th></tr></thead>
+<tbody>{% for number, oid, issued, action, doc_id in plan %}
+<tr><td>{{ number }}</td><td>{{ issued }}</td><td>{{ oid or "Archiv" }}</td><td>{{ action }}</td></tr>
+{% endfor %}</tbody></table></article>
+{% endif %}
+</main></body></html>

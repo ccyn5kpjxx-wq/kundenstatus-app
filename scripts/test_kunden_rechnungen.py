@@ -1,4 +1,6 @@
 """Real Flask routes, temporary synthetic SQLite/uploads, all outbound I/O denied."""
+import base64
+from hashlib import sha256
 from io import BytesIO
 import os
 from pathlib import Path
@@ -87,6 +89,15 @@ def document(order_id, name='Demo-Rechnung.pdf', *, released=True, customer=True
     return document_id, payload
 
 
+def archive_invoice(partner_id, number='RE0088', *, released=True, payload=None):
+    payload = pdf_bytes() if payload is None else payload
+    invoice_id = sql("""INSERT INTO partner_rechnungsarchiv
+        (autohaus_id,belegnummer,belegdatum,file_base64,size,sha256,freigegeben)
+        VALUES (?,?,?,?,?,?,?)""", (partner_id, number, '2025-03-02',
+        base64.b64encode(payload).decode('ascii'), len(payload), sha256(payload).hexdigest(), int(released)))
+    return invoice_id, payload
+
+
 def login(client, partner_id):
     with client.session_transaction() as session:
         session['partner_autohaus_id'] = partner_id
@@ -115,6 +126,76 @@ class CustomerInvoiceTests(unittest.TestCase):
 
     def status_url(self, doc, token=None, download=False):
         return f'/status/{token or self.token}/rechnungen/{doc}' + ('/download' if download else '')
+
+    def test_partner_archive_original_and_download_without_order(self):
+        invoice, payload = archive_invoice(self.partner)
+        path = f'{self.index}/archiv/{invoice}'
+        with patch('kunden_rechnungen.base64') as archive_codec:
+            result = self.client.get(self.index, query_string={'q': 'Rechnung 88'})
+            archive_codec.b64decode.assert_not_called()
+        self.assertIn('1 Treffer', result.text)
+        self.assertIn('Rechnungsdatum 02.03.2025', result.text)
+        self.assertNotIn('Werkstattauftrag', result.text)
+        self.assertNotIn('Bereitgestellt:', result.text)
+        for suffix, disposition in (('', 'inline'), ('/download', 'attachment')):
+            self.assertIn(f'href="{path}{suffix}"', result.text)
+            with self.client.get(path + suffix) as response:
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.data, payload)
+                self.assertEqual(response.mimetype, 'application/pdf')
+                self.assertIn('private, no-store', response.headers['Cache-Control'])
+                self.assertEqual(response.headers['Content-Disposition'], disposition + '; filename=Rechnung_RE0088.pdf')
+                if not suffix:
+                    self.assertIn('sandbox', response.headers['Content-Security-Policy'])
+        with self.client.get(path, headers={'Range': 'bytes=0-31'}) as response:
+            self.assertEqual(response.status_code, 206)
+            self.assertEqual(response.data, payload[:32])
+
+    def test_archive_is_only_for_released_partner_and_never_status_or_order_document(self):
+        invoice, _ = archive_invoice(self.partner)
+        foreign, _ = archive_invoice(self.other_partner, 'RE0089')
+        private, _ = archive_invoice(self.partner, 'RE0090', released=False)
+        path = f'{self.index}/archiv/{invoice}'
+        html = self.client.get(self.index).text
+        self.assertNotIn('RE0089', html)
+        self.assertNotIn('RE0090', html)
+        self.assertNotIn('RE0088', self.anonymous.get(f'/status/{self.token}').text)
+        for suffix in ('', '/download'):
+            self.assertEqual(self.anonymous.get(path + suffix).status_code, 302)
+            self.assertEqual(self.client.get(f'/partner/{self.other_slug}/rechnungen/archiv/{foreign}' + suffix).status_code, 302)
+            self.assertEqual(self.client.get(self.file_url(invoice) + suffix).status_code, 404)
+            self.assertEqual(self.anonymous.get(self.status_url(invoice) + suffix).status_code, 404)
+            for other in (foreign, private):
+                self.assertEqual(self.client.get(f'{self.index}/archiv/{other}' + suffix).status_code, 404)
+        sql("UPDATE partner_rechnungsarchiv SET freigegeben=0 WHERE id=?", (invoice,))
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.assertEqual(self.client.get(path + '/download').status_code, 404)
+
+    def test_order_original_supersedes_archive_before_search_and_pagination(self):
+        replaced, _ = archive_invoice(self.partner, 'RE0123')
+        kept, _ = archive_invoice(self.partner, 'RE0456')
+        document(self.order, 'Rechnung_RE123_Original.pdf')
+        document(self.order, 'Rechnung_RE0456_Intern.pdf', partner_visible=False)
+        document(self.foreign_order, 'Rechnung_RE0456_Fremd.pdf')
+        for i in range(49):
+            document(self.order, f'Batch-{i}.pdf')
+        self.assertIn('51 Rechnungen', self.client.get(self.index).text)
+        self.assertIn(f'{self.index}/archiv/{kept}', self.client.get(self.index + '?seite=2').text)
+        self.assertIn(f'{self.index}/archiv/{kept}', self.client.get(self.index + '?q=RE456').text)
+        self.assertIn('1 Treffer', self.client.get(self.index + '?q=RE123').text)
+        self.assertEqual(self.client.get(f'{self.index}/archiv/{replaced}').status_code, 404)
+
+    def test_archive_rejects_bad_names_non_pdf_and_tampered_bytes(self):
+        invalid, _ = archive_invoice(self.partner, '../RE0012')
+        html, _ = archive_invoice(self.partner, 'RE0013', payload=b'<html>not an invoice</html>')
+        self.assertNotIn('RE0012', self.client.get(self.index).text)
+        for invoice in (invalid, html):
+            self.assertEqual(self.client.get(f'{self.index}/archiv/{invoice}').status_code, 404)
+        for index, field in enumerate(('sha256', 'size', 'file_base64')):
+            invoice, _ = archive_invoice(self.partner, f'RE002{index}')
+            sql(f'UPDATE partner_rechnungsarchiv SET {field}={field} || ? WHERE id=?', ('!', invoice))
+            for suffix in ('', '/download'):
+                self.assertEqual(self.client.get(f'{self.index}/archiv/{invoice}' + suffix).status_code, 404)
 
     def test_partner_auth_and_cross_partner_guards(self):
         own, _ = document(self.order)
